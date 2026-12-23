@@ -3,6 +3,7 @@ const { getDb } = require('../db/mongo');
 
 let emailIndexEnsured = false;
 let friendshipIndexesEnsured = false;
+const postIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -27,6 +28,21 @@ async function getFriendshipsCollection() {
     friendshipIndexesEnsured = true;
   }
   return friendships;
+}
+
+async function getPostsCollection() {
+  const db = getDb();
+  const posts = db.collection('posts');
+  if (
+    !postIndexesEnsuredDbs.has(db) &&
+    typeof posts.createIndex === 'function'
+  ) {
+    await posts.createIndex({ createdAt: -1 });
+    await posts.createIndex({ authorId: 1, createdAt: -1 });
+    await posts.createIndex({ visibility: 1, createdAt: -1 });
+    postIndexesEnsuredDbs.add(db);
+  }
+  return posts;
 }
 
 function toUserObjectId(id) {
@@ -62,6 +78,7 @@ function handleRouteError(res, err) {
 module.exports = {
   getUsersCollection,
   getFriendshipsCollection,
+  getPostsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
