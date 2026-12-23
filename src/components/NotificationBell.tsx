@@ -24,8 +24,11 @@ export function NotificationBell() {
 
   useEffect(() => {
     let active = true;
+    let inFlight = false;
 
     async function fetchUnreadCount() {
+      if (!active || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
       try {
         const res = await notificationsApi.getUnreadCount();
         if (active) {
@@ -33,12 +36,25 @@ export function NotificationBell() {
         }
       } catch {
         // Ignore transient badge polling errors
+      } finally {
+        inFlight = false;
       }
     }
 
     fetchUnreadCount();
+    const intervalId = setInterval(fetchUnreadCount, 15000);
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        fetchUnreadCount();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       active = false;
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

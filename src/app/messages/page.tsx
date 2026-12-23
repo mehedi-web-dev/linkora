@@ -22,6 +22,7 @@ import type {
 } from "@/lib/auth-types";
 
 const MESSAGES_LIMIT = 30;
+const POLL_INTERVAL_MS = 4000;
 
 function formatShortTime(iso: string): string {
   const date = new Date(iso);
@@ -78,7 +79,21 @@ function MessagesContent() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isPollingConvsRef = useRef(false);
+  const isPollingMessagesRef = useRef(false);
+  const selectedIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+
+  const isNearBottom = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight <= 100;
+  }, []);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -144,6 +159,112 @@ function MessagesContent() {
       active = false;
     };
   }, [scrollToBottom]);
+
+  // Periodic background polling for conversation list & active conversation messages
+  useEffect(() => {
+    if (isLoadingConvs) return;
+
+    let cancelled = false;
+
+    async function pollUpdates() {
+      if (cancelled || document.visibilityState === "hidden") return;
+
+      // 1. Refresh conversations list & unread counts
+      if (!isPollingConvsRef.current) {
+        isPollingConvsRef.current = true;
+        try {
+          const convRes = await conversationsApi.list();
+          if (!cancelled) {
+            setConversations(convRes.conversations);
+          }
+        } catch {
+          // Handle transient network errors silently during background poll
+        } finally {
+          isPollingConvsRef.current = false;
+        }
+      }
+
+      // 2. Refresh active conversation's latest messages
+      const activeConvId = selectedIdRef.current;
+      if (activeConvId && !isPollingMessagesRef.current) {
+        isPollingMessagesRef.current = true;
+        try {
+          const msgRes = await conversationsApi.getMessages(
+            activeConvId,
+            1,
+            MESSAGES_LIMIT,
+            "newest"
+          );
+          if (cancelled || selectedIdRef.current !== activeConvId) return;
+
+          const latestChronological = [...msgRes.messages].reverse();
+          const shouldScroll = isNearBottom();
+          let addedNew = false;
+
+          setMessages((prev) => {
+            const latestById = new Map(
+              latestChronological.map((m) => [m.id, m])
+            );
+            const existingIds = new Set(prev.map((m) => m.id));
+
+            // Update existing messages in place (status, edits, replies)
+            const updatedExisting = prev.map((m) => latestById.get(m.id) || m);
+            const brandNew = latestChronological.filter(
+              (m) => !existingIds.has(m.id)
+            );
+            if (brandNew.length > 0) {
+              addedNew = true;
+            }
+            return brandNew.length > 0
+              ? [...updatedExisting, ...brandNew]
+              : updatedExisting;
+          });
+
+          if (addedNew && shouldScroll) {
+            setTimeout(scrollToBottom, 50);
+          }
+
+          // Automatically mark incoming unread messages as read while open
+          const hasUnreadIncoming = latestChronological.some(
+            (m) =>
+              m.senderId !== meId &&
+              !(meId && Array.isArray(m.readBy) && m.readBy.includes(meId))
+          );
+
+          if (hasUnreadIncoming) {
+            await conversationsApi.markRead(activeConvId);
+            if (!cancelled) {
+              setConversations((prev) =>
+                prev.map((c) =>
+                  c.id === activeConvId ? { ...c, unreadCount: 0 } : c
+                )
+              );
+            }
+          }
+        } catch {
+          // Handle transient network errors silently during background poll
+        } finally {
+          isPollingMessagesRef.current = false;
+        }
+      }
+    }
+
+    const intervalId = setInterval(pollUpdates, POLL_INTERVAL_MS);
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        pollUpdates();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [isLoadingConvs, meId, isNearBottom, scrollToBottom]);
 
   const openConversation = useCallback(
     async (convId: string) => {
@@ -465,7 +586,10 @@ function MessagesContent() {
               )}
 
               {/* Messages List */}
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+              <div
+                ref={messagesContainerRef}
+                className="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
+              >
                 {msgPagination?.hasMore && (
                   <div className="flex justify-center pb-2">
                     <button
