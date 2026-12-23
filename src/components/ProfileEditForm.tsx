@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { CloudinaryUpload } from "@/components/CloudinaryUpload";
 import { Modal } from "@/components/ui";
 import { ApiError, profileApi } from "@/lib/api";
 import type { User } from "@/lib/auth-types";
@@ -80,7 +81,7 @@ export function ProfileEditForm({
   return (
     <Modal
       title="Edit Profile"
-      subtitle="Update your public profile details, bio, and media URLs."
+      subtitle="Update your profile details, bio, avatar, and cover photo."
       onClose={onCancel}
       className="max-w-2xl"
     >
@@ -94,48 +95,22 @@ export function ProfileEditForm({
       )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-        {/* Preview-ready Cover & Avatar Upload Placeholders */}
-        <div className="overflow-hidden rounded-xl border border-border bg-surface-muted/50">
-          <div className="relative h-28 w-full bg-surface-muted">
-            {coverUrl.trim() && isValidOptionalHttpUrl(coverUrl) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={coverUrl.trim()}
-                alt="Cover preview"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs text-muted">
-                Cover photo preview (file upload coming soon)
-              </div>
-            )}
-          </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CloudinaryUpload
+            purpose="avatar"
+            label="Profile Photo"
+            initialUrl={avatarUrl}
+            onUploaded={(result) => setAvatarUrl(result.url)}
+            onClear={() => setAvatarUrl("")}
+          />
 
-          <div className="flex items-center justify-between gap-4 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-accent text-sm font-semibold text-accent-foreground">
-                {avatarUrl.trim() && isValidOptionalHttpUrl(avatarUrl) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={avatarUrl.trim()}
-                    alt="Avatar preview"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span>{(name || profile.email || "L").slice(0, 2).toUpperCase()}</span>
-                )}
-              </div>
-              <div>
-                <p className="text-xs font-medium text-foreground">
-                  Profile & Cover Media
-                </p>
-                <p className="text-[11px] text-muted">
-                  Direct image upload coming soon — paste image URLs below.
-                </p>
-              </div>
-            </div>
-            <span className="lk-badge hidden sm:inline-flex">Preview ready</span>
-          </div>
+          <CloudinaryUpload
+            purpose="cover"
+            label="Cover Photo"
+            initialUrl={coverUrl}
+            onUploaded={(result) => setCoverUrl(result.url)}
+            onClear={() => setCoverUrl("")}
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -234,46 +209,6 @@ export function ProfileEditForm({
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
               placeholder="https://example.com"
-              disabled={isSaving}
-              className="lk-input"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="profile-avatar-url"
-              className="text-xs font-medium text-foreground"
-            >
-              Profile Photo URL
-            </label>
-            <input
-              id="profile-avatar-url"
-              type="url"
-              maxLength={500}
-              value={avatarUrl}
-              onChange={(e) => setAvatarUrl(e.target.value)}
-              placeholder="https://example.com/avatar.jpg"
-              disabled={isSaving}
-              className="lk-input"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="profile-cover-url"
-              className="text-xs font-medium text-foreground"
-            >
-              Cover Photo URL
-            </label>
-            <input
-              id="profile-cover-url"
-              type="url"
-              maxLength={500}
-              value={coverUrl}
-              onChange={(e) => setCoverUrl(e.target.value)}
-              placeholder="https://example.com/cover.jpg"
               disabled={isSaving}
               className="lk-input"
             />
