@@ -29,6 +29,7 @@ import type {
   RegisterPayload,
   Story,
   StoryViewer,
+  UpdateGroupPayload,
   UpdatePostPayload,
   UserSearchResult,
 } from "./auth-types";
@@ -446,6 +447,16 @@ export const groupsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+
+  update(id: string, payload: UpdateGroupPayload) {
+    return apiFetch<{ group: Group }>(
+      `/api/groups/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    );
   },
 
   remove(id: string) {

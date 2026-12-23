@@ -187,6 +187,8 @@ export interface CreateGroupPayload {
   privacy?: GroupPrivacy;
 }
 
+export type UpdateGroupPayload = Partial<CreateGroupPayload>;
+
 export interface GroupMember {
   userId: string;
   user: User | null;

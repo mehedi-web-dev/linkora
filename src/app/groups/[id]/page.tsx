@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { GroupEditModal } from "@/components/GroupEditModal";
 import { Navbar } from "@/components/Navbar";
 import { ProtectedRoute } from "@/components/RouteGuards";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -34,6 +35,7 @@ function GroupDetailsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
   const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +144,11 @@ function GroupDetailsContent() {
   }
 
   const myRole = group?.myRole || null;
+  const canEditGroup = Boolean(
+    group?.membershipStatus === "accepted" &&
+      myRole &&
+      ["owner", "admin"].includes(myRole)
+  );
   const canManageRequests = Boolean(
     group?.membershipStatus === "accepted" &&
       myRole &&
@@ -228,6 +235,19 @@ function GroupDetailsContent() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5">
+                    {canEditGroup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusMessage(null);
+                          setIsEditOpen(true);
+                        }}
+                        className={secondaryBtn}
+                      >
+                        Edit group
+                      </button>
+                    )}
+
                     {group.membershipStatus === "none" ? (
                       <button
                         type="button"
@@ -582,6 +602,25 @@ function GroupDetailsContent() {
           </>
         )}
       </main>
+
+      {isEditOpen && group && (
+        <GroupEditModal
+          group={group}
+          onUpdated={async (updated) => {
+            setIsEditOpen(false);
+            setCoverFailed(false);
+            setAvatarFailed(false);
+            setGroup(updated);
+            setStatusMessage("Group settings updated.");
+            try {
+              await loadGroupData();
+            } catch {
+              // Keep optimistic updated group
+            }
+          }}
+          onClose={() => setIsEditOpen(false)}
+        />
+      )}
     </div>
   );
 }
