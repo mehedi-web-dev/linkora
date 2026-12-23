@@ -22,6 +22,41 @@ export interface ProfileUpdatePayload {
   coverUrl?: string;
 }
 
+export type RelationshipStatus =
+  | "none"
+  | "friends"
+  | "outgoing_pending"
+  | "incoming_pending";
+
+export interface FriendConnection {
+  friendshipId: string;
+  user: User;
+  connectedAt: string;
+}
+
+export interface FriendRequestItem {
+  requestId: string;
+  user: User;
+  createdAt: string;
+}
+
+export interface FriendsOverviewResponse {
+  friends: FriendConnection[];
+  incomingRequests: FriendRequestItem[];
+  outgoingRequests: FriendRequestItem[];
+}
+
+export interface UserSearchResult {
+  user: User;
+  relationshipStatus: RelationshipStatus;
+  requestId: string | null;
+}
+
+export interface FriendSuggestion {
+  user: User;
+  mutualFriendsCount: number;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;

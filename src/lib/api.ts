@@ -1,10 +1,14 @@
 import type {
   AuthResponse,
+  FriendRequestItem,
+  FriendsOverviewResponse,
+  FriendSuggestion,
   LoginPayload,
   MeResponse,
   ProfileUpdatePayload,
   RefreshResponse,
   RegisterPayload,
+  UserSearchResult,
 } from "./auth-types";
 
 export class ApiError extends Error {
@@ -185,5 +189,62 @@ export const profileApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     });
+  },
+};
+
+export const friendsApi = {
+  getOverview() {
+    return apiFetch<FriendsOverviewResponse>("/api/friends", {
+      method: "GET",
+    });
+  },
+
+  searchUsers(query: string) {
+    return apiFetch<{ users: UserSearchResult[] }>(
+      `/api/friends/search?q=${encodeURIComponent(query)}`,
+      { method: "GET" }
+    );
+  },
+
+  getSuggestions() {
+    return apiFetch<{ suggestions: FriendSuggestion[] }>(
+      "/api/friends/suggestions",
+      { method: "GET" }
+    );
+  },
+
+  sendRequest(recipientId: string) {
+    return apiFetch<{ request: FriendRequestItem }>("/api/friends/requests", {
+      method: "POST",
+      body: JSON.stringify({ recipientId }),
+    });
+  },
+
+  acceptRequest(requestId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/friends/requests/${encodeURIComponent(requestId)}/accept`,
+      { method: "POST" }
+    );
+  },
+
+  rejectRequest(requestId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/friends/requests/${encodeURIComponent(requestId)}/reject`,
+      { method: "POST" }
+    );
+  },
+
+  cancelRequest(requestId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/friends/requests/${encodeURIComponent(requestId)}`,
+      { method: "DELETE" }
+    );
+  },
+
+  unfriend(friendUserId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/friends/${encodeURIComponent(friendUserId)}`,
+      { method: "DELETE" }
+    );
   },
 };

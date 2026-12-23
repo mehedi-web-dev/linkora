@@ -61,6 +61,12 @@ function DashboardContent() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Link
+              href="/friends"
+              className="flex h-10 items-center justify-center rounded-full border border-black/[.08] bg-white px-5 text-sm font-medium text-zinc-900 transition-colors hover:bg-black/[.04] dark:border-white/[.145] dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-[#1a1a1a]"
+            >
+              Friends
+            </Link>
+            <Link
               href="/profile"
               className="flex h-10 items-center justify-center rounded-full border border-black/[.08] bg-white px-5 text-sm font-medium text-zinc-900 transition-colors hover:bg-black/[.04] dark:border-white/[.145] dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-[#1a1a1a]"
             >
