@@ -64,6 +64,8 @@ export interface PostMedia {
   type: PostMediaType;
   url: string;
   thumbnailUrl?: string;
+  width?: number;
+  height?: number;
 }
 
 export interface Post {

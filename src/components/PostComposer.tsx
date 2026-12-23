@@ -1,10 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
+import { CloudinaryUpload } from "@/components/CloudinaryUpload";
 import { UserAvatar } from "@/components/UserAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, postsApi } from "@/lib/api";
-import type { Post, PostMediaType, PostVisibility } from "@/lib/auth-types";
+import type {
+  Post,
+  PostMedia,
+  PostVisibility,
+  UploadedMediaResult,
+} from "@/lib/auth-types";
 
 interface PostComposerProps {
   onCreated: (post: Post) => void;
@@ -12,48 +18,64 @@ interface PostComposerProps {
 
 const MAX_CONTENT_LENGTH = 2000;
 
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export function PostComposer({ onCreated }: PostComposerProps) {
   const { user } = useAuth();
   const [content, setContent] = useState("");
   const [visibility, setVisibility] = useState<PostVisibility>("public");
-  const [mediaMode, setMediaMode] = useState<"none" | PostMediaType>("none");
-  const [mediaUrl, setMediaUrl] = useState("");
+  const [showMediaUpload, setShowMediaUpload] = useState(false);
+  const [uploadedMedia, setUploadedMedia] = useState<PostMedia | null>(null);
+  const [uploadStatus, setUploadStatus] = useState({
+    isUploading: false,
+    hasError: false,
+  });
+  const [uploadKey, setUploadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleUploaded = useCallback((result: UploadedMediaResult) => {
+    setUploadedMedia({
+      type: result.resourceType,
+      url: result.url,
+      ...(result.width !== undefined ? { width: result.width } : {}),
+      ...(result.height !== undefined ? { height: result.height } : {}),
+    });
+    setError(null);
+  }, []);
+
+  const handleClearMedia = useCallback(() => {
+    setUploadedMedia(null);
+  }, []);
+
+  const handleStatusChange = useCallback(
+    (status: { isUploading: boolean; hasError: boolean }) => {
+      setUploadStatus(status);
+    },
+    []
+  );
 
   if (!user) {
     return null;
   }
 
+  const isPublishBlocked =
+    isSubmitting || uploadStatus.isUploading || uploadStatus.hasError;
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
 
-    const trimmedContent = content.trim();
-    const trimmedUrl = mediaUrl.trim();
-
-    if (mediaMode !== "none") {
-      if (!trimmedUrl) {
-        setError(`Please enter a valid ${mediaMode} URL or choose None.`);
-        return;
-      }
-      if (!isValidHttpUrl(trimmedUrl)) {
-        setError("Media URL must start with http:// or https://.");
-        return;
-      }
+    if (uploadStatus.isUploading) {
+      setError("Please wait for the media upload to finish before posting.");
+      return;
+    }
+    if (uploadStatus.hasError) {
+      setError("Resolve or clear the failed media upload before posting.");
+      return;
     }
 
-    if (!trimmedContent && mediaMode === "none") {
-      setError("Write something or attach an image/video URL to post.");
+    const trimmedContent = content.trim();
+    if (!trimmedContent && !uploadedMedia) {
+      setError("Write something or upload an image/video to post.");
       return;
     }
 
@@ -62,15 +84,14 @@ export function PostComposer({ onCreated }: PostComposerProps) {
       const { post } = await postsApi.create({
         content: trimmedContent,
         visibility,
-        media:
-          mediaMode === "none"
-            ? null
-            : { type: mediaMode, url: trimmedUrl },
+        media: uploadedMedia,
       });
       setContent("");
-      setMediaMode("none");
-      setMediaUrl("");
+      setUploadedMedia(null);
+      setShowMediaUpload(false);
       setVisibility("public");
+      setUploadStatus({ isUploading: false, hasError: false });
+      setUploadKey((k) => k + 1);
       onCreated(post);
     } catch (err) {
       setError(
@@ -80,13 +101,6 @@ export function PostComposer({ onCreated }: PostComposerProps) {
       setIsSubmitting(false);
     }
   }
-
-  const chipBase =
-    "rounded-full px-3 py-1 text-xs font-medium transition-colors border";
-  const chipActive =
-    "border-accent bg-accent text-accent-foreground";
-  const chipIdle =
-    "border-border text-muted hover:bg-surface-muted hover:text-foreground";
 
   return (
     <section className="lk-card p-5 sm:p-6">
@@ -107,7 +121,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
               className="lk-textarea resize-y bg-surface-muted/60 focus:bg-surface"
             />
             <div className="flex items-center justify-between text-xs text-muted">
-              <span>Share text, an image URL, or a video URL</span>
+              <span>Share text, an image, or a video</span>
               <span>
                 {content.length}/{MAX_CONTENT_LENGTH}
               </span>
@@ -115,29 +129,15 @@ export function PostComposer({ onCreated }: PostComposerProps) {
           </div>
         </div>
 
-        {mediaMode !== "none" && (
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="composer-media-url"
-              className="text-xs font-medium text-foreground"
-            >
-              {mediaMode === "image" ? "Image URL" : "Video URL"}
-            </label>
-            <input
-              id="composer-media-url"
-              type="url"
-              maxLength={500}
-              value={mediaUrl}
-              onChange={(e) => setMediaUrl(e.target.value)}
-              placeholder={
-                mediaMode === "image"
-                  ? "https://example.com/photo.jpg"
-                  : "https://example.com/video.mp4"
-              }
-              disabled={isSubmitting}
-              className="lk-input"
-            />
-          </div>
+        {showMediaUpload && (
+          <CloudinaryUpload
+            key={uploadKey}
+            purpose="post"
+            acceptResourceType="both"
+            onUploaded={handleUploaded}
+            onClear={handleClearMedia}
+            onStatusChange={handleStatusChange}
+          />
         )}
 
         {error && (
@@ -150,32 +150,26 @@ export function PostComposer({ onCreated }: PostComposerProps) {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setMediaMode(mediaMode === "image" ? "none" : "image");
-                if (mediaMode === "image") setMediaUrl("");
-              }}
-              className={`${chipBase} ${
-                mediaMode === "image" ? chipActive : chipIdle
-              }`}
-            >
-              Image URL
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMediaMode(mediaMode === "video" ? "none" : "video");
-                if (mediaMode === "video") setMediaUrl("");
-              }}
-              className={`${chipBase} ${
-                mediaMode === "video" ? chipActive : chipIdle
-              }`}
-            >
-              Video URL
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={isSubmitting || uploadStatus.isUploading}
+            onClick={() => {
+              if (showMediaUpload) {
+                setShowMediaUpload(false);
+                setUploadedMedia(null);
+                setUploadStatus({ isUploading: false, hasError: false });
+              } else {
+                setShowMediaUpload(true);
+              }
+            }}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+              showMediaUpload
+                ? "border-accent bg-accent text-accent-foreground"
+                : "border-border text-muted hover:bg-surface-muted hover:text-foreground"
+            }`}
+          >
+            {showMediaUpload ? "Remove media" : "+ Photo / Video"}
+          </button>
 
           <div className="flex items-center gap-2.5">
             <label htmlFor="composer-visibility" className="sr-only">
@@ -195,10 +189,14 @@ export function PostComposer({ onCreated }: PostComposerProps) {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isPublishBlocked}
               className="lk-btn lk-btn-primary h-9 px-5 text-xs"
             >
-              {isSubmitting ? "Posting..." : "Post"}
+              {isSubmitting
+                ? "Posting..."
+                : uploadStatus.isUploading
+                ? "Uploading..."
+                : "Post"}
             </button>
           </div>
         </div>

@@ -21,6 +21,7 @@ interface CloudinaryUploadProps {
   label?: string;
   onUploaded: (result: UploadedMediaResult) => void;
   onClear?: () => void;
+  onStatusChange?: (status: { isUploading: boolean; hasError: boolean }) => void;
 }
 
 const IMAGE_FORMATS_STRICT = new Set(["jpg", "jpeg", "png", "webp"]);
@@ -93,6 +94,7 @@ export function CloudinaryUpload({
   label,
   onUploaded,
   onClear,
+  onStatusChange,
 }: CloudinaryUploadProps) {
   const effectiveAccept =
     acceptResourceType ||
@@ -109,6 +111,10 @@ export function CloudinaryUpload({
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isComplete, setIsComplete] = useState(Boolean(initialUrl));
+
+  useEffect(() => {
+    onStatusChange?.({ isUploading, hasError: Boolean(error) });
+  }, [isUploading, error, onStatusChange]);
 
   useEffect(() => {
     return () => {
