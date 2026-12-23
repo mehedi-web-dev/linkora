@@ -12,6 +12,7 @@ const friendsRoutes = require('./routes/friends');
 const postsRoutes = require('./routes/posts');
 const engagementRoutes = require('./routes/engagement');
 const storiesRoutes = require('./routes/stories');
+const groupsRoutes = require('./routes/groups');
 
 const envPath = path.join(__dirname, '.env');
 if (fs.existsSync(envPath)) {
@@ -28,6 +29,7 @@ app.use('/api/friends', friendsRoutes);
 app.use('/api/posts', engagementRoutes);
 app.use('/api/posts', postsRoutes);
 app.use('/api/stories', storiesRoutes);
+app.use('/api/groups', groupsRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'linkora-server is running' });
