@@ -1,0 +1,70 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const express = require('express');
+const {
+  connectToDatabase,
+  checkDatabaseHealth,
+  closeDatabaseConnection,
+} = require('./db/mongo');
+
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json());
+
+app.get('/', (req, res) => {
+  res.json({ message: 'linkora-server is running' });
+});
+
+app.get('/health', async (req, res) => {
+  const dbHealth = await checkDatabaseHealth();
+
+  if (dbHealth.connected) {
+    return res.json({
+      status: 'ok',
+      database: 'connected',
+    });
+  }
+
+  return res.status(503).json({
+    status: 'degraded',
+    database: 'disconnected',
+    error: dbHealth.error,
+  });
+});
+
+async function startServer() {
+  try {
+    await connectToDatabase();
+    console.log(`Connected to MongoDB database "${process.env.DB_NAME}"`);
+  } catch (err) {
+    console.error('MongoDB connection error:', err.message);
+  }
+
+  const server = app.listen(PORT, () => {
+    console.log(`Server listening on port ${PORT}`);
+  });
+
+  const shutdown = async () => {
+    await closeDatabaseConnection().catch((err) => {
+      console.error('Error closing MongoDB connection:', err.message);
+    });
+    server.close(() => process.exit(0));
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  return server;
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, startServer };
