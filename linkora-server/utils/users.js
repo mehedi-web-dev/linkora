@@ -2,6 +2,7 @@ const { ObjectId } = require('mongodb');
 const { getDb } = require('../db/mongo');
 
 let emailIndexEnsured = false;
+let friendshipIndexesEnsured = false;
 
 async function getUsersCollection() {
   const db = getDb();
@@ -11,6 +12,21 @@ async function getUsersCollection() {
     emailIndexEnsured = true;
   }
   return users;
+}
+
+async function getFriendshipsCollection() {
+  const db = getDb();
+  const friendships = db.collection('friendships');
+  if (
+    !friendshipIndexesEnsured &&
+    typeof friendships.createIndex === 'function'
+  ) {
+    await friendships.createIndex({ pairKey: 1 }, { unique: true });
+    await friendships.createIndex({ requesterId: 1, status: 1 });
+    await friendships.createIndex({ recipientId: 1, status: 1 });
+    friendshipIndexesEnsured = true;
+  }
+  return friendships;
 }
 
 function toUserObjectId(id) {
@@ -45,6 +61,7 @@ function handleRouteError(res, err) {
 
 module.exports = {
   getUsersCollection,
+  getFriendshipsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
