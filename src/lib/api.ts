@@ -15,6 +15,8 @@ import type {
   GroupRole,
   LoginPayload,
   MeResponse,
+  NotificationItem,
+  NotificationsListResponse,
   Post,
   ProfileUpdatePayload,
   ReactionSummary,
@@ -523,6 +525,46 @@ export const groupsApi = {
       `/api/groups/${encodeURIComponent(
         groupId
       )}/members/${encodeURIComponent(userId)}`,
+      { method: "DELETE" }
+    );
+  },
+};
+
+export const notificationsApi = {
+  list(page = 1, limit = 20) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    return apiFetch<NotificationsListResponse>(
+      `/api/notifications?${params.toString()}`,
+      { method: "GET" }
+    );
+  },
+
+  getUnreadCount() {
+    return apiFetch<{ unreadCount: number }>("/api/notifications/unread-count", {
+      method: "GET",
+    });
+  },
+
+  markRead(id: string) {
+    return apiFetch<{ notification: NotificationItem }>(
+      `/api/notifications/${encodeURIComponent(id)}/read`,
+      { method: "PATCH" }
+    );
+  },
+
+  markAllRead() {
+    return apiFetch<{ message: string; modifiedCount: number }>(
+      "/api/notifications/read-all",
+      { method: "PATCH" }
+    );
+  },
+
+  remove(id: string) {
+    return apiFetch<{ message: string }>(
+      `/api/notifications/${encodeURIComponent(id)}`,
       { method: "DELETE" }
     );
   },

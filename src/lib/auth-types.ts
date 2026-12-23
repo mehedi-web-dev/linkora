@@ -201,6 +201,37 @@ export interface GroupJoinRequest {
   requestedAt: string;
 }
 
+export type NotificationType =
+  | "friend_request"
+  | "friend_request_accepted"
+  | "friend_request_rejected"
+  | "post_reaction"
+  | "post_comment"
+  | "comment_reply"
+  | "group_join_request"
+  | "group_request_approved"
+  | "group_request_rejected"
+  | "group_role_changed"
+  | "group_member_removed";
+
+export interface NotificationItem {
+  id: string;
+  recipientId: string;
+  actorId: string;
+  actor: User | null;
+  type: NotificationType;
+  entityId: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsListResponse {
+  notifications: NotificationItem[];
+  unreadCount: number;
+  pagination: PostPagination;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;

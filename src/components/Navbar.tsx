@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LinkoraMark } from "@/components/AuthFormShell";
+import { NotificationBell } from "@/components/NotificationBell";
 import { useAuth } from "@/context/AuthContext";
 
 export function Navbar() {
@@ -66,8 +67,9 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <NotificationBell />
           {user && (
-            <span className="hidden text-sm text-zinc-600 sm:inline dark:text-zinc-400">
+            <span className="hidden text-sm text-zinc-600 md:inline dark:text-zinc-400">
               {user.email}
             </span>
           )}
