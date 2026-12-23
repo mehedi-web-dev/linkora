@@ -518,4 +518,101 @@ describe('News Feed & Post Management API', () => {
       true
     );
   });
+
+  it('batch-loads reactionCount, reactionCounts, commentCount, and userReaction on feed without N+1 queries', async () => {
+    const alice = await registerUser('Alice', 'alice@example.com');
+    const bob = await registerUser('Bob', 'bob@example.com');
+    const cara = await registerUser('Cara', 'cara@example.com');
+
+    // Make Alice and Bob friends; Cara is not friends with Alice
+    const fReq = await invokeApp(app, 'POST', '/api/friends/requests', {
+      headers: { Authorization: `Bearer ${alice.accessToken}` },
+      body: { recipientId: bob.user.id },
+    });
+    await invokeApp(
+      app,
+      'POST',
+      `/api/friends/requests/${fReq.body.request.requestId}/accept`,
+      { headers: { Authorization: `Bearer ${bob.accessToken}` } }
+    );
+
+    // Create 3 posts: p1 (public, engaged), p2 (friends, empty engagement), p3 (private to Alice)
+    const p1 = await invokeApp(app, 'POST', '/api/posts', {
+      headers: { Authorization: `Bearer ${alice.accessToken}` },
+      body: { content: 'Public engaged post', visibility: 'public' },
+    });
+    await new Promise((r) => setTimeout(r, 5));
+    const p2 = await invokeApp(app, 'POST', '/api/posts', {
+      headers: { Authorization: `Bearer ${alice.accessToken}` },
+      body: { content: 'Friends empty post', visibility: 'friends' },
+    });
+    await new Promise((r) => setTimeout(r, 5));
+    await invokeApp(app, 'POST', '/api/posts', {
+      headers: { Authorization: `Bearer ${alice.accessToken}` },
+      body: { content: 'Private post', visibility: 'private' },
+    });
+
+    const p1Id = p1.body.post.id;
+    const p2Id = p2.body.post.id;
+
+    // Bob reacts with love, Cara reacts with like, Alice comments twice on p1
+    await invokeApp(app, 'PUT', `/api/posts/${p1Id}/reactions`, {
+      headers: { Authorization: `Bearer ${bob.accessToken}` },
+      body: { type: 'love' },
+    });
+    await invokeApp(app, 'PUT', `/api/posts/${p1Id}/reactions`, {
+      headers: { Authorization: `Bearer ${cara.accessToken}` },
+      body: { type: 'like' },
+    });
+    await invokeApp(app, 'POST', `/api/posts/${p1Id}/comments`, {
+      headers: { Authorization: `Bearer ${alice.accessToken}` },
+      body: { content: 'First comment' },
+    });
+    await invokeApp(app, 'POST', `/api/posts/${p1Id}/comments`, {
+      headers: { Authorization: `Bearer ${bob.accessToken}` },
+      body: { content: 'Second comment' },
+    });
+
+    // Spy on reactionsCol.find and commentsCol.find to ensure single batch query each
+    const reactFindSpy = mock.method(reactionsCol, 'find');
+    const commentFindSpy = mock.method(commentsCol, 'find');
+
+    // Bob's feed sees p2 (friends) and p1 (public), but not p3 (private)
+    const bobFeed = await invokeApp(app, 'GET', '/api/posts/feed?page=1&limit=10', {
+      headers: { Authorization: `Bearer ${bob.accessToken}` },
+    });
+    assert.equal(bobFeed.status, 200);
+    assert.equal(bobFeed.body.posts.length, 2);
+    assert.equal(reactFindSpy.mock.callCount(), 1);
+    assert.equal(commentFindSpy.mock.callCount(), 1);
+
+    const bobP2 = bobFeed.body.posts.find((p) => p.id === p2Id);
+    assert.equal(bobP2.reactionCount, 0);
+    assert.equal(bobP2.commentCount, 0);
+    assert.equal(bobP2.userReaction, null);
+    assert.deepEqual(bobP2.reactionCounts, {
+      like: 0,
+      love: 0,
+      haha: 0,
+      wow: 0,
+      sad: 0,
+      angry: 0,
+    });
+
+    const bobP1 = bobFeed.body.posts.find((p) => p.id === p1Id);
+    assert.equal(bobP1.reactionCount, 2);
+    assert.equal(bobP1.reactionCounts.love, 1);
+    assert.equal(bobP1.reactionCounts.like, 1);
+    assert.equal(bobP1.userReaction, 'love');
+    assert.equal(bobP1.commentCount, 2);
+
+    // Cara (non-friend) only sees p1 (public), with her own userReaction
+    const caraFeed = await invokeApp(app, 'GET', '/api/posts/feed', {
+      headers: { Authorization: `Bearer ${cara.accessToken}` },
+    });
+    assert.equal(caraFeed.status, 200);
+    assert.equal(caraFeed.body.posts.length, 1);
+    assert.equal(caraFeed.body.posts[0].id, p1Id);
+    assert.equal(caraFeed.body.posts[0].userReaction, 'like');
+  });
 });

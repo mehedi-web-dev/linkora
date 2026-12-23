@@ -298,14 +298,14 @@ async function handleGetFeed(req, res) {
       .limit(limit)
       .toArray();
 
-    const authorsMap = await getAuthorsMap(
-      usersCol,
-      docs.map((doc) => String(doc.authorId))
-    );
-    const engagementMap = await getEngagementMap(
-      docs.map((doc) => String(doc._id)),
-      meId
-    );
+    const postIds = docs.map((doc) => String(doc._id));
+    const [authorsMap, engagementMap] = await Promise.all([
+      getAuthorsMap(
+        usersCol,
+        docs.map((doc) => String(doc.authorId))
+      ),
+      getEngagementMap(postIds, meId),
+    ]);
 
     const posts = docs.map((doc) =>
       formatPost(
@@ -374,11 +374,13 @@ router.get('/:id', async (req, res) => {
     }
 
     const usersCol = await getUsersCollection();
-    const authorDoc = await usersCol.findOne(
-      { _id: toUserObjectId(post.authorId) },
-      { projection: { passwordHash: 0 } }
-    );
-    const engagementMap = await getEngagementMap([String(post._id)], meId);
+    const [authorDoc, engagementMap] = await Promise.all([
+      usersCol.findOne(
+        { _id: toUserObjectId(post.authorId) },
+        { projection: { passwordHash: 0 } }
+      ),
+      getEngagementMap([String(post._id)], meId),
+    ]);
 
     return res.json({
       post: formatPost(
