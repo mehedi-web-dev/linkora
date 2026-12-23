@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Modal } from "@/components/ui";
 import { ApiError, profileApi } from "@/lib/api";
 import type { User } from "@/lib/auth-types";
 
@@ -76,37 +77,72 @@ export function ProfileEditForm({
     }
   }
 
-  const inputClass =
-    "h-11 rounded-xl border border-black/[.12] bg-white px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 disabled:opacity-60 dark:border-white/[.16] dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300";
-
   return (
-    <section className="rounded-2xl border border-black/[.08] bg-white p-6 shadow-sm sm:p-8 dark:border-white/[.145] dark:bg-zinc-950">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Edit Profile
-          </h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Update your public profile details and photo URLs.
-          </p>
-        </div>
-      </div>
-
+    <Modal
+      title="Edit Profile"
+      subtitle="Update your public profile details, bio, and media URLs."
+      onClose={onCancel}
+      className="max-w-2xl"
+    >
       {error && (
         <div
           role="alert"
-          className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
         >
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+        {/* Preview-ready Cover & Avatar Upload Placeholders */}
+        <div className="overflow-hidden rounded-xl border border-border bg-surface-muted/50">
+          <div className="relative h-28 w-full bg-surface-muted">
+            {coverUrl.trim() && isValidOptionalHttpUrl(coverUrl) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coverUrl.trim()}
+                alt="Cover preview"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-xs text-muted">
+                Cover photo preview (file upload coming soon)
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-accent text-sm font-semibold text-accent-foreground">
+                {avatarUrl.trim() && isValidOptionalHttpUrl(avatarUrl) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl.trim()}
+                    alt="Avatar preview"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span>{(name || profile.email || "L").slice(0, 2).toUpperCase()}</span>
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-medium text-foreground">
+                  Profile & Cover Media
+                </p>
+                <p className="text-[11px] text-muted">
+                  Direct image upload coming soon — paste image URLs below.
+                </p>
+              </div>
+            </div>
+            <span className="lk-badge hidden sm:inline-flex">Preview ready</span>
+          </div>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="profile-name"
-              className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+              className="text-xs font-medium text-foreground"
             >
               Display Name
             </label>
@@ -118,14 +154,14 @@ export function ProfileEditForm({
               onChange={(e) => setName(e.target.value)}
               placeholder="Alex Rivera"
               disabled={isSaving}
-              className={inputClass}
+              className="lk-input"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="profile-headline"
-              className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+              className="text-xs font-medium text-foreground"
             >
               Headline
             </label>
@@ -137,7 +173,7 @@ export function ProfileEditForm({
               onChange={(e) => setHeadline(e.target.value)}
               placeholder="Product Designer & Builder"
               disabled={isSaving}
-              className={inputClass}
+              className="lk-input"
             />
           </div>
         </div>
@@ -146,23 +182,21 @@ export function ProfileEditForm({
           <div className="flex items-center justify-between">
             <label
               htmlFor="profile-bio"
-              className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+              className="text-xs font-medium text-foreground"
             >
               Bio
             </label>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
-              {bio.length}/500
-            </span>
+            <span className="text-[11px] text-muted">{bio.length}/500</span>
           </div>
           <textarea
             id="profile-bio"
-            rows={4}
+            rows={3}
             maxLength={500}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             placeholder="Tell others a bit about yourself..."
             disabled={isSaving}
-            className="rounded-xl border border-black/[.12] bg-white p-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 disabled:opacity-60 dark:border-white/[.16] dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
+            className="lk-textarea"
           />
         </div>
 
@@ -170,7 +204,7 @@ export function ProfileEditForm({
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="profile-location"
-              className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+              className="text-xs font-medium text-foreground"
             >
               Location
             </label>
@@ -182,14 +216,14 @@ export function ProfileEditForm({
               onChange={(e) => setLocation(e.target.value)}
               placeholder="San Francisco, CA"
               disabled={isSaving}
-              className={inputClass}
+              className="lk-input"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="profile-website"
-              className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+              className="text-xs font-medium text-foreground"
             >
               Website URL
             </label>
@@ -201,7 +235,7 @@ export function ProfileEditForm({
               onChange={(e) => setWebsite(e.target.value)}
               placeholder="https://example.com"
               disabled={isSaving}
-              className={inputClass}
+              className="lk-input"
             />
           </div>
         </div>
@@ -210,7 +244,7 @@ export function ProfileEditForm({
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="profile-avatar-url"
-              className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+              className="text-xs font-medium text-foreground"
             >
               Profile Photo URL
             </label>
@@ -222,14 +256,14 @@ export function ProfileEditForm({
               onChange={(e) => setAvatarUrl(e.target.value)}
               placeholder="https://example.com/avatar.jpg"
               disabled={isSaving}
-              className={inputClass}
+              className="lk-input"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="profile-cover-url"
-              className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+              className="text-xs font-medium text-foreground"
             >
               Cover Photo URL
             </label>
@@ -241,7 +275,7 @@ export function ProfileEditForm({
               onChange={(e) => setCoverUrl(e.target.value)}
               placeholder="https://example.com/cover.jpg"
               disabled={isSaving}
-              className={inputClass}
+              className="lk-input"
             />
           </div>
         </div>
@@ -251,19 +285,19 @@ export function ProfileEditForm({
             type="button"
             onClick={onCancel}
             disabled={isSaving}
-            className="flex h-10 items-center justify-center rounded-full border border-black/[.08] px-5 text-sm font-medium text-zinc-900 transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.145] dark:text-zinc-100 dark:hover:bg-[#1a1a1a]"
+            className="lk-btn lk-btn-secondary h-10 px-5 text-xs"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className="flex h-10 items-center justify-center rounded-full bg-foreground px-6 text-sm font-medium text-background transition-colors hover:bg-[#383838] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-[#ccc]"
+            className="lk-btn lk-btn-primary h-10 px-6 text-xs"
           >
             {isSaving ? "Saving..." : "Save changes"}
           </button>
         </div>
       </form>
-    </section>
+    </Modal>
   );
 }

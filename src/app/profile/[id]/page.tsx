@@ -92,10 +92,10 @@ function UserProfileByIdContent() {
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 font-sans dark:bg-black">
+    <div className="flex flex-1 flex-col bg-background font-sans">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-10">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
         {actionError && (
           <div
             role="alert"
@@ -115,44 +115,40 @@ function UserProfileByIdContent() {
         )}
 
         {isLoading ? (
-          <div className="flex items-center justify-center rounded-2xl border border-black/[.08] bg-white py-20 dark:border-white/[.145] dark:bg-zinc-950">
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Loading profile...
-            </p>
+          <div className="lk-card flex items-center justify-center py-20">
+            <p className="text-sm text-muted">Loading profile...</p>
           </div>
         ) : error ? (
-          <div className="flex flex-col items-start gap-4 rounded-2xl border border-black/[.08] bg-white p-8 dark:border-white/[.145] dark:bg-zinc-950">
-            <p className="text-sm font-medium text-red-600 dark:text-red-400">
-              {error}
-            </p>
+          <div className="lk-card flex flex-col items-start gap-4 p-8">
+            <p className="text-sm font-medium text-danger">{error}</p>
             <Link
               href="/dashboard"
-              className="flex h-9 items-center justify-center rounded-full border border-black/[.08] px-4 text-sm font-medium text-zinc-900 transition-colors hover:bg-black/[.04] dark:border-white/[.145] dark:text-zinc-100 dark:hover:bg-[#1a1a1a]"
+              className="lk-btn lk-btn-secondary h-9 px-4 text-xs"
             >
               Back to Dashboard
             </Link>
           </div>
         ) : profile ? (
-          isEditing && isOwner ? (
-            <ProfileEditForm
-              profile={profile}
-              onSaved={handleSaved}
-              onCancel={() => setIsEditing(false)}
-            />
-          ) : (
-            <ProfileView
-              profile={profile}
-              isOwner={isOwner}
-              onEditClick={() => {
-                setStatusMessage(null);
-                setIsEditing(true);
-              }}
-              onMessageClick={!isOwner ? handleMessage : undefined}
-              isMessaging={isStartingChat}
-            />
-          )
+          <ProfileView
+            profile={profile}
+            isOwner={isOwner}
+            onEditClick={() => {
+              setStatusMessage(null);
+              setIsEditing(true);
+            }}
+            onMessageClick={!isOwner ? handleMessage : undefined}
+            isMessaging={isStartingChat}
+          />
         ) : null}
       </main>
+
+      {isEditing && isOwner && profile && (
+        <ProfileEditForm
+          profile={profile}
+          onSaved={handleSaved}
+          onCancel={() => setIsEditing(false)}
+        />
+      )}
     </div>
   );
 }
