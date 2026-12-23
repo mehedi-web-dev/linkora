@@ -7,6 +7,7 @@ const {
   closeDatabaseConnection,
 } = require('./db/mongo');
 const authRoutes = require('./routes/auth');
+const profileRoutes = require('./routes/profile');
 
 const envPath = path.join(__dirname, '.env');
 if (fs.existsSync(envPath)) {
@@ -18,6 +19,7 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'linkora-server is running' });

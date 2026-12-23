@@ -2,6 +2,7 @@ import type {
   AuthResponse,
   LoginPayload,
   MeResponse,
+  ProfileUpdatePayload,
   RefreshResponse,
   RegisterPayload,
 } from "./auth-types";
@@ -162,6 +163,27 @@ export const authApi = {
   me() {
     return apiFetch<MeResponse>("/api/auth/me", {
       method: "GET",
+    });
+  },
+};
+
+export const profileApi = {
+  getMe() {
+    return apiFetch<MeResponse>("/api/profile/me", {
+      method: "GET",
+    });
+  },
+
+  getById(id: string) {
+    return apiFetch<MeResponse>(`/api/profile/${encodeURIComponent(id)}`, {
+      method: "GET",
+    });
+  },
+
+  updateById(id: string, payload: ProfileUpdatePayload) {
+    return apiFetch<MeResponse>(`/api/profile/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
     });
   },
 };

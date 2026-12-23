@@ -1,8 +1,12 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { ObjectId } = require('mongodb');
-const { getDb } = require('../db/mongo');
 const { authenticate } = require('../middleware/auth');
+const {
+  getUsersCollection,
+  toUserObjectId,
+  formatUser,
+  handleRouteError,
+} = require('../utils/users');
 const {
   REFRESH_COOKIE_NAME,
   signAccessToken,
@@ -18,42 +22,11 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 const BCRYPT_SALT_ROUNDS = 10;
 
-let emailIndexEnsured = false;
-
-async function getUsersCollection() {
-  const db = getDb();
-  const users = db.collection('users');
-  if (!emailIndexEnsured && typeof users.createIndex === 'function') {
-    await users.createIndex({ email: 1 }, { unique: true });
-    emailIndexEnsured = true;
-  }
-  return users;
-}
-
-function formatUser(user) {
-  return {
-    id: String(user._id),
-    name: user.name || '',
-    email: user.email,
-    createdAt: user.createdAt,
-  };
-}
-
 function issueAuthTokens(res, user) {
   const accessToken = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions());
   return accessToken;
-}
-
-function handleRouteError(res, err) {
-  if (err && err.code === 11000) {
-    return res.status(409).json({ error: 'Email is already registered' });
-  }
-  if (err && err.message && err.message.startsWith('Database not connected')) {
-    return res.status(503).json({ error: 'Database unavailable' });
-  }
-  return res.status(500).json({ error: 'Internal server error' });
 }
 
 router.post('/register', async (req, res) => {
@@ -153,7 +126,7 @@ router.post('/refresh', async (req, res) => {
     }
 
     const users = await getUsersCollection();
-    const userId = ObjectId.isValid(payload.sub) ? new ObjectId(payload.sub) : payload.sub;
+    const userId = toUserObjectId(payload.sub);
     const user = await users.findOne({ _id: userId });
 
     if (!user) {
@@ -176,7 +149,7 @@ router.post('/logout', (req, res) => {
 router.get('/me', authenticate, async (req, res) => {
   try {
     const users = await getUsersCollection();
-    const userId = ObjectId.isValid(req.user.id) ? new ObjectId(req.user.id) : req.user.id;
+    const userId = toUserObjectId(req.user.id);
     const user = await users.findOne(
       { _id: userId },
       { projection: { passwordHash: 0 } }

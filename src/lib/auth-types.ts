@@ -2,7 +2,24 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  bio: string;
+  headline: string;
+  location: string;
+  website: string;
+  avatarUrl: string;
+  coverUrl: string;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ProfileUpdatePayload {
+  name?: string;
+  headline?: string;
+  bio?: string;
+  location?: string;
+  website?: string;
+  avatarUrl?: string;
+  coverUrl?: string;
 }
 
 export interface AuthResponse {
