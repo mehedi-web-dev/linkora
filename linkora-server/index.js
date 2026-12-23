@@ -6,6 +6,7 @@ const {
   checkDatabaseHealth,
   closeDatabaseConnection,
 } = require('./db/mongo');
+const { corsMiddleware } = require('./middleware/cors');
 const authRoutes = require('./routes/auth');
 const profileRoutes = require('./routes/profile');
 const friendsRoutes = require('./routes/friends');
@@ -23,6 +24,7 @@ if (fs.existsSync(envPath)) {
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.use(corsMiddleware);
 app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);

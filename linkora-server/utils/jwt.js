@@ -65,10 +65,28 @@ function verifyRefreshToken(token) {
  */
 function getRefreshCookieOptions() {
   const isProduction = process.env.NODE_ENV === 'production';
+  const hasCrossOriginCors = Boolean(
+    process.env.CORS_ORIGIN &&
+      process.env.CORS_ORIGIN.split(',')
+        .map((s) => s.trim())
+        .some((s) => s.length > 0 && s !== '*')
+  );
+
+  const explicitSameSite = process.env.COOKIE_SAME_SITE
+    ? process.env.COOKIE_SAME_SITE.trim().toLowerCase()
+    : null;
+
+  let sameSite = isProduction ? 'strict' : 'lax';
+  if (explicitSameSite && ['strict', 'lax', 'none'].includes(explicitSameSite)) {
+    sameSite = explicitSameSite;
+  } else if (isProduction && hasCrossOriginCors) {
+    sameSite = 'none';
+  }
+
   return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
+    secure: isProduction || sameSite === 'none',
+    sameSite,
     path: '/api/auth',
     maxAge: REFRESH_COOKIE_MAX_AGE_MS,
   };
