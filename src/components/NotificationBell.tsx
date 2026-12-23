@@ -148,7 +148,7 @@ export function NotificationBell() {
         aria-label="Notifications"
         aria-expanded={isOpen}
         aria-haspopup="true"
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-black/[.08] text-zinc-700 transition-colors hover:bg-black/[.04] dark:border-white/[.145] dark:text-zinc-200 dark:hover:bg-white/[.08]"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-muted"
       >
         <svg
           viewBox="0 0 24 24"
@@ -175,10 +175,10 @@ export function NotificationBell() {
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-black/[.08] bg-white shadow-xl sm:w-96 dark:border-white/[.145] dark:bg-zinc-950"
+          className="lk-dropdown absolute right-0 z-50 mt-2 w-80 overflow-hidden sm:w-96"
         >
-          <div className="flex items-center justify-between border-b border-black/[.06] px-4 py-3 dark:border-white/[.08]">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="text-sm font-semibold text-foreground">
               Notifications
             </h2>
             {unreadCount > 0 && (
@@ -186,7 +186,7 @@ export function NotificationBell() {
                 type="button"
                 disabled={isMarkingAll}
                 onClick={handleMarkAllRead}
-                className="text-xs font-medium text-zinc-700 underline-offset-4 hover:underline disabled:opacity-60 dark:text-zinc-300"
+                className="text-xs font-medium text-muted underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
               >
                 {isMarkingAll ? "Marking..." : "Mark all read"}
               </button>

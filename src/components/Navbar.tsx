@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LinkoraMark } from "@/components/AuthFormShell";
 import { NotificationBell } from "@/components/NotificationBell";
+import { UserAvatar } from "@/components/UserAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { notificationsApi } from "@/lib/api";
 
@@ -12,8 +13,11 @@ export function Navbar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [mobileUnreadCount, setMobileUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -40,9 +44,36 @@ export function Navbar() {
     };
   }, [isMobileMenuOpen]);
 
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+
+    function handleClickOutside(e: MouseEvent) {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsProfileMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setIsProfileMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isProfileMenuOpen]);
+
   async function handleLogout() {
     setIsLoggingOut(true);
     setIsMobileMenuOpen(false);
+    setIsProfileMenuOpen(false);
     try {
       await logout();
       router.replace("/login");
@@ -51,12 +82,16 @@ export function Navbar() {
     }
   }
 
-  const navItems = [
+  const desktopNavItems = [
     { href: "/home", label: "Home" },
-    { href: "/dashboard", label: "Dashboard" },
     { href: "/friends", label: "Friends" },
     { href: "/groups", label: "Groups" },
     { href: "/messages", label: "Messages" },
+    { href: "/dashboard", label: "Dashboard" },
+  ];
+
+  const mobileNavItems = [
+    ...desktopNavItems,
     { href: "/profile", label: "Profile" },
   ];
 
@@ -68,14 +103,20 @@ export function Navbar() {
     );
   }
 
+  const displayName =
+    user?.name || user?.email?.split("@")[0] || "Account";
+
   return (
-    <header className="border-b border-black/[.08] bg-white dark:border-white/[.145] dark:bg-zinc-950">
-      <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-6">
+    <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-6">
           <Link
-            href="/"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="inline-flex items-center gap-2.5 text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
+            href="/home"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              setIsProfileMenuOpen(false);
+            }}
+            className="inline-flex shrink-0 items-center gap-2.5 text-base font-semibold tracking-tight text-foreground"
           >
             <LinkoraMark />
             <span>Linkora</span>
@@ -85,7 +126,7 @@ export function Navbar() {
             aria-label="Main navigation"
             className="hidden items-center gap-1 md:flex"
           >
-            {navItems.map((item) => {
+            {desktopNavItems.map((item) => {
               const isActive = isRouteActive(item.href);
               return (
                 <Link
@@ -93,8 +134,8 @@ export function Navbar() {
                   href={item.href}
                   className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                      : "text-zinc-600 hover:bg-black/[.04] hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.08] dark:hover:text-zinc-50"
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted hover:bg-surface-muted hover:text-foreground"
                   }`}
                 >
                   {item.label}
@@ -104,31 +145,100 @@ export function Navbar() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-2.5">
           <NotificationBell />
 
+          {/* Desktop User Profile Dropdown */}
           {user && (
-            <span className="hidden text-sm text-zinc-600 md:inline dark:text-zinc-400">
-              {user.email}
-            </span>
+            <div ref={profileMenuRef} className="relative hidden md:block">
+              <button
+                type="button"
+                onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                aria-expanded={isProfileMenuOpen}
+                aria-haspopup="menu"
+                aria-label="User menu"
+                className="flex h-9 items-center gap-2 rounded-full border border-border bg-surface pl-1.5 pr-3 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
+              >
+                <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-accent text-[11px] font-semibold text-accent-foreground">
+                  {displayName.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="max-w-28 truncate text-xs font-medium">
+                  {displayName}
+                </span>
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="h-3.5 w-3.5 text-muted"
+                  aria-hidden="true"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </button>
+
+              {isProfileMenuOpen && (
+                <div
+                  role="menu"
+                  className="lk-dropdown absolute right-0 z-50 mt-2 w-60 overflow-hidden p-1.5"
+                >
+                  <div className="flex items-center gap-3 border-b border-border px-3 py-2.5">
+                    <UserAvatar user={user} size="sm" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {displayName}
+                      </p>
+                      <p className="truncate text-[11px] text-muted">
+                        {user.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-0.5 py-1">
+                    <Link
+                      href="/profile"
+                      role="menuitem"
+                      onClick={() => setIsProfileMenuOpen(false)}
+                      className="rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
+                    >
+                      Your Profile
+                    </Link>
+                    <Link
+                      href="/dashboard"
+                      role="menuitem"
+                      onClick={() => setIsProfileMenuOpen(false)}
+                      className="rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
+                    >
+                      Dashboard
+                    </Link>
+                  </div>
+
+                  <div className="border-t border-border pt-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      disabled={isLoggingOut}
+                      className="w-full rounded-xl px-3 py-2 text-left text-xs font-medium text-danger transition-colors hover:bg-surface-muted disabled:opacity-60"
+                    >
+                      {isLoggingOut ? "Signing out..." : "Sign out"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="hidden h-9 items-center justify-center rounded-full border border-black/[.08] px-4 text-sm font-medium text-zinc-900 transition-colors hover:bg-black/[.04] disabled:opacity-60 md:flex dark:border-white/[.145] dark:text-zinc-100 dark:hover:bg-[#1a1a1a]"
-          >
-            {isLoggingOut ? "Signing out..." : "Sign out"}
-          </button>
-
+          {/* Mobile Hamburger Toggle */}
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen((prev) => !prev)}
             aria-expanded={isMobileMenuOpen}
             aria-controls="mobile-nav-menu"
             aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[.08] text-zinc-700 transition-colors hover:bg-black/[.04] md:hidden dark:border-white/[.145] dark:text-zinc-200 dark:hover:bg-white/[.08]"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-muted md:hidden"
           >
             {isMobileMenuOpen ? (
               <svg
@@ -165,14 +275,15 @@ export function Navbar() {
         </div>
       </div>
 
+      {/* Mobile Drawer */}
       {isMobileMenuOpen && (
         <nav
           id="mobile-nav-menu"
           aria-label="Mobile navigation"
-          className="border-t border-black/[.06] bg-white px-4 py-4 md:hidden dark:border-white/[.08] dark:bg-zinc-950"
+          className="border-t border-border bg-surface px-4 py-4 md:hidden"
         >
-          <div className="flex flex-col gap-1.5">
-            {navItems.map((item) => {
+          <div className="flex flex-col gap-1">
+            {mobileNavItems.map((item) => {
               const isActive = isRouteActive(item.href);
               return (
                 <Link
@@ -181,8 +292,8 @@ export function Navbar() {
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                      : "text-zinc-700 hover:bg-black/[.04] dark:text-zinc-300 dark:hover:bg-white/[.08]"
+                      ? "bg-accent text-accent-foreground"
+                      : "text-foreground hover:bg-surface-muted"
                   }`}
                 >
                   {item.label}
@@ -195,8 +306,8 @@ export function Navbar() {
               onClick={() => setIsMobileMenuOpen(false)}
               className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                 pathname === "/notifications"
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "text-zinc-700 hover:bg-black/[.04] dark:text-zinc-300 dark:hover:bg-white/[.08]"
+                  ? "bg-accent text-accent-foreground"
+                  : "text-foreground hover:bg-surface-muted"
               }`}
             >
               <span>Notifications</span>
@@ -208,17 +319,25 @@ export function Navbar() {
             </Link>
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-black/[.06] pt-4 dark:border-white/[.08]">
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4">
             {user && (
-              <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                {user.email}
-              </span>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <UserAvatar user={user} size="sm" />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {displayName}
+                  </p>
+                  <p className="truncate text-[11px] text-muted">
+                    {user.email}
+                  </p>
+                </div>
+              </div>
             )}
             <button
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="flex h-9 shrink-0 items-center justify-center rounded-full border border-black/[.08] px-4 text-xs font-medium text-zinc-900 transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.145] dark:text-zinc-100 dark:hover:bg-[#1a1a1a]"
+              className="lk-btn lk-btn-secondary h-9 shrink-0 px-4 text-xs"
             >
               {isLoggingOut ? "Signing out..." : "Sign out"}
             </button>
