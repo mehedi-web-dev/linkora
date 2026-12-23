@@ -12,6 +12,7 @@ const NOTIFICATION_TYPES = {
   GROUP_REQUEST_REJECTED: 'group_request_rejected',
   GROUP_ROLE_CHANGED: 'group_role_changed',
   GROUP_MEMBER_REMOVED: 'group_member_removed',
+  NEW_MESSAGE: 'new_message',
 };
 
 /**

@@ -10,6 +10,8 @@ const storyIndexesEnsuredDbs = new WeakSet();
 const groupIndexesEnsuredDbs = new WeakSet();
 const groupMemberIndexesEnsuredDbs = new WeakSet();
 const notificationIndexesEnsuredDbs = new WeakSet();
+const conversationIndexesEnsuredDbs = new WeakSet();
+const messageIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -137,6 +139,38 @@ async function getNotificationsCollection() {
   return notifications;
 }
 
+async function getConversationsCollection() {
+  const db = getDb();
+  const conversations = db.collection('conversations');
+  if (
+    !conversationIndexesEnsuredDbs.has(db) &&
+    typeof conversations.createIndex === 'function'
+  ) {
+    await conversations.createIndex(
+      { directKey: 1 },
+      { unique: true, sparse: true }
+    );
+    await conversations.createIndex({ participants: 1, updatedAt: -1 });
+    await conversations.createIndex({ type: 1, updatedAt: -1 });
+    conversationIndexesEnsuredDbs.add(db);
+  }
+  return conversations;
+}
+
+async function getMessagesCollection() {
+  const db = getDb();
+  const messages = db.collection('messages');
+  if (
+    !messageIndexesEnsuredDbs.has(db) &&
+    typeof messages.createIndex === 'function'
+  ) {
+    await messages.createIndex({ conversationId: 1, createdAt: -1 });
+    await messages.createIndex({ senderId: 1, createdAt: -1 });
+    messageIndexesEnsuredDbs.add(db);
+  }
+  return messages;
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -177,6 +211,8 @@ module.exports = {
   getGroupsCollection,
   getGroupMembersCollection,
   getNotificationsCollection,
+  getConversationsCollection,
+  getMessagesCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
