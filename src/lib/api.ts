@@ -3,6 +3,7 @@ import type {
   CommentItem,
   CommentsListResponse,
   CreatePostPayload,
+  CreateStoryPayload,
   FeedResponse,
   FriendRequestItem,
   FriendsOverviewResponse,
@@ -15,6 +16,8 @@ import type {
   ReactionType,
   RefreshResponse,
   RegisterPayload,
+  Story,
+  StoryViewer,
   UpdatePostPayload,
   UserSearchResult,
 } from "./auth-types";
@@ -360,6 +363,42 @@ export const commentsApi = {
       `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(
         commentId
       )}`,
+      { method: "DELETE" }
+    );
+  },
+};
+
+export const storiesApi = {
+  getFeed() {
+    return apiFetch<{ stories: Story[] }>("/api/stories/feed", {
+      method: "GET",
+    });
+  },
+
+  create(payload: CreateStoryPayload) {
+    return apiFetch<{ story: Story }>("/api/stories", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  markViewed(storyId: string) {
+    return apiFetch<{ story: Story }>(
+      `/api/stories/${encodeURIComponent(storyId)}/view`,
+      { method: "POST" }
+    );
+  },
+
+  getViewers(storyId: string) {
+    return apiFetch<{ viewerCount: number; viewers: StoryViewer[] }>(
+      `/api/stories/${encodeURIComponent(storyId)}/viewers`,
+      { method: "GET" }
+    );
+  },
+
+  remove(storyId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/stories/${encodeURIComponent(storyId)}`,
       { method: "DELETE" }
     );
   },

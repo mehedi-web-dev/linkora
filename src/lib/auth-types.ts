@@ -129,6 +129,36 @@ export interface CommentsListResponse {
   commentCount: number;
 }
 
+export type StoryVisibility = "friends" | "public" | "private";
+
+export interface StoryViewer {
+  userId: string;
+  user: User | null;
+  viewedAt: string;
+}
+
+export interface Story {
+  id: string;
+  authorId: string;
+  author: User | null;
+  mediaType: PostMediaType;
+  mediaUrl: string;
+  caption: string;
+  visibility: StoryVisibility;
+  viewerCount: number;
+  viewedByMe: boolean;
+  createdAt: string;
+  expiresAt: string;
+  viewers?: StoryViewer[];
+}
+
+export interface CreateStoryPayload {
+  mediaType: PostMediaType;
+  mediaUrl: string;
+  caption?: string;
+  visibility?: StoryVisibility;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;

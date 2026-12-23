@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { PostCard } from "@/components/PostCard";
 import { PostComposer } from "@/components/PostComposer";
 import { ProtectedRoute } from "@/components/RouteGuards";
+import { StoriesSection } from "@/components/StoriesSection";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, postsApi } from "@/lib/api";
 import type { Post, PostPagination } from "@/lib/auth-types";
@@ -112,6 +113,8 @@ function HomeFeedContent() {
             Updates from you, your friends, and the Linkora community.
           </p>
         </div>
+
+        <StoriesSection />
 
         <PostComposer onCreated={handlePostCreated} />
 
