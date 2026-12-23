@@ -31,6 +31,8 @@ import type {
   StoryViewer,
   UpdateGroupPayload,
   UpdatePostPayload,
+  UploadSignatureRequest,
+  UploadSignatureResponse,
   UserSearchResult,
 } from "./auth-types";
 
@@ -669,5 +671,14 @@ export const messagesApi = {
       `/api/messages/${encodeURIComponent(messageId)}`,
       { method: "DELETE" }
     );
+  },
+};
+
+export const uploadsApi = {
+  getSignature(payload: UploadSignatureRequest) {
+    return apiFetch<UploadSignatureResponse>("/api/uploads/signature", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 };

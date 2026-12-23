@@ -296,6 +296,40 @@ export interface CreateConversationPayload {
   participantIds?: string[];
 }
 
+export type UploadPurpose = "avatar" | "cover" | "post" | "story";
+
+export interface UploadSignatureRequest {
+  purpose: UploadPurpose;
+  resourceType?: PostMediaType;
+  format?: string;
+}
+
+export interface UploadSignatureResponse {
+  uploadId: string;
+  cloudName: string;
+  apiKey: string;
+  signature: string;
+  timestamp: number;
+  folder: string;
+  publicId: string;
+  fullPublicId: string;
+  resourceType: PostMediaType;
+  purpose: UploadPurpose;
+  allowedFormats: string[];
+  uploadUrl: string;
+}
+
+export interface UploadedMediaResult {
+  url: string;
+  publicId: string;
+  resourceType: PostMediaType;
+  format: string;
+  width?: number;
+  height?: number;
+  bytes?: number;
+  purpose: UploadPurpose;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;
