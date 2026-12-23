@@ -8,6 +8,8 @@ interface ProfileViewProps {
   profile: User;
   isOwner: boolean;
   onEditClick?: () => void;
+  onMessageClick?: () => void;
+  isMessaging?: boolean;
 }
 
 function getInitials(name: string, email: string): string {
@@ -24,6 +26,8 @@ export function ProfileView({
   profile,
   isOwner,
   onEditClick,
+  onMessageClick,
+  isMessaging = false,
 }: ProfileViewProps) {
   const [coverFailed, setCoverFailed] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -86,6 +90,16 @@ export function ProfileView({
                 className="flex h-9 items-center justify-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
               >
                 Edit profile
+              </button>
+            )}
+            {!isOwner && onMessageClick && (
+              <button
+                type="button"
+                onClick={onMessageClick}
+                disabled={isMessaging}
+                className="flex h-9 items-center justify-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
+              >
+                {isMessaging ? "Opening chat..." : "Message"}
               </button>
             )}
           </div>

@@ -1,25 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { ProfileEditForm } from "@/components/ProfileEditForm";
 import { ProfileView } from "@/components/ProfileView";
 import { ProtectedRoute } from "@/components/RouteGuards";
 import { useAuth } from "@/context/AuthContext";
-import { ApiError, profileApi } from "@/lib/api";
+import { ApiError, conversationsApi, profileApi } from "@/lib/api";
 import type { User } from "@/lib/auth-types";
 
 function UserProfileByIdContent() {
   const params = useParams<{ id: string }>();
   const profileId = params?.id;
+  const router = useRouter();
   const { user, setCurrentUser } = useAuth();
 
   const [profile, setProfile] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [isStartingChat, setIsStartingChat] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,11 +67,44 @@ function UserProfileByIdContent() {
     setStatusMessage("Profile updated successfully.");
   }
 
+  async function handleMessage() {
+    if (!profile || !user || user.id === profile.id || isStartingChat) {
+      return;
+    }
+    setIsStartingChat(true);
+    setActionError(null);
+    try {
+      const { conversation } = await conversationsApi.create({
+        type: "direct",
+        participantId: profile.id,
+      });
+      router.push(
+        `/messages?conversation=${encodeURIComponent(conversation.id)}`
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to open direct conversation."
+      );
+      setIsStartingChat(false);
+    }
+  }
+
   return (
     <div className="flex flex-1 flex-col bg-zinc-50 font-sans dark:bg-black">
       <Navbar />
 
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-10">
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          >
+            {actionError}
+          </div>
+        )}
+
         {statusMessage && (
           <div
             role="status"
@@ -111,6 +147,8 @@ function UserProfileByIdContent() {
                 setStatusMessage(null);
                 setIsEditing(true);
               }}
+              onMessageClick={!isOwner ? handleMessage : undefined}
+              isMessaging={isStartingChat}
             />
           )
         ) : null}
