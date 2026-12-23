@@ -159,6 +159,48 @@ export interface CreateStoryPayload {
   visibility?: StoryVisibility;
 }
 
+export type GroupPrivacy = "public" | "private";
+export type GroupRole = "owner" | "admin" | "moderator" | "member";
+export type GroupMembershipStatus = "none" | "pending" | "accepted";
+
+export interface Group {
+  id: string;
+  name: string;
+  description: string;
+  avatar: string;
+  cover: string;
+  privacy: GroupPrivacy;
+  creatorId: string;
+  creator: User | null;
+  memberCount: number;
+  myRole: GroupRole | null;
+  membershipStatus: GroupMembershipStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateGroupPayload {
+  name: string;
+  description?: string;
+  avatar?: string;
+  cover?: string;
+  privacy?: GroupPrivacy;
+}
+
+export interface GroupMember {
+  userId: string;
+  user: User | null;
+  role: GroupRole;
+  joinedAt: string;
+}
+
+export interface GroupJoinRequest {
+  requestId: string;
+  userId: string;
+  user: User | null;
+  requestedAt: string;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;

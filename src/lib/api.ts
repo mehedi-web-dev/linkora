@@ -2,12 +2,17 @@ import type {
   AuthResponse,
   CommentItem,
   CommentsListResponse,
+  CreateGroupPayload,
   CreatePostPayload,
   CreateStoryPayload,
   FeedResponse,
   FriendRequestItem,
   FriendsOverviewResponse,
   FriendSuggestion,
+  Group,
+  GroupJoinRequest,
+  GroupMember,
+  GroupRole,
   LoginPayload,
   MeResponse,
   Post,
@@ -399,6 +404,125 @@ export const storiesApi = {
   remove(storyId: string) {
     return apiFetch<{ message: string }>(
       `/api/stories/${encodeURIComponent(storyId)}`,
+      { method: "DELETE" }
+    );
+  },
+};
+
+export const groupsApi = {
+  getMyGroups() {
+    return apiFetch<{ groups: Group[] }>("/api/groups/me", {
+      method: "GET",
+    });
+  },
+
+  search(query = "") {
+    const params = new URLSearchParams();
+    if (query.trim()) {
+      params.set("q", query.trim());
+    }
+    const qs = params.toString();
+    return apiFetch<{ groups: Group[] }>(
+      `/api/groups/search${qs ? `?${qs}` : ""}`,
+      { method: "GET" }
+    );
+  },
+
+  getById(id: string) {
+    return apiFetch<{ group: Group }>(
+      `/api/groups/${encodeURIComponent(id)}`,
+      { method: "GET" }
+    );
+  },
+
+  create(payload: CreateGroupPayload) {
+    return apiFetch<{ group: Group }>("/api/groups", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  remove(id: string) {
+    return apiFetch<{ message: string }>(
+      `/api/groups/${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
+  },
+
+  join(id: string) {
+    return apiFetch<{
+      message: string;
+      membership: {
+        groupId: string;
+        userId: string;
+        role: GroupRole;
+        status: "accepted" | "pending";
+      };
+    }>(`/api/groups/${encodeURIComponent(id)}/join`, {
+      method: "POST",
+    });
+  },
+
+  leave(id: string) {
+    return apiFetch<{ message: string }>(
+      `/api/groups/${encodeURIComponent(id)}/leave`,
+      { method: "POST" }
+    );
+  },
+
+  getMembers(id: string) {
+    return apiFetch<{ members: GroupMember[] }>(
+      `/api/groups/${encodeURIComponent(id)}/members`,
+      { method: "GET" }
+    );
+  },
+
+  getRequests(id: string) {
+    return apiFetch<{ requests: GroupJoinRequest[] }>(
+      `/api/groups/${encodeURIComponent(id)}/requests`,
+      { method: "GET" }
+    );
+  },
+
+  approveRequest(groupId: string, userId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/groups/${encodeURIComponent(
+        groupId
+      )}/requests/${encodeURIComponent(userId)}/approve`,
+      { method: "POST" }
+    );
+  },
+
+  rejectRequest(groupId: string, userId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/groups/${encodeURIComponent(
+        groupId
+      )}/requests/${encodeURIComponent(userId)}/reject`,
+      { method: "POST" }
+    );
+  },
+
+  updateMemberRole(
+    groupId: string,
+    userId: string,
+    role: Exclude<GroupRole, "owner">
+  ) {
+    return apiFetch<{ message: string }>(
+      `/api/groups/${encodeURIComponent(
+        groupId
+      )}/members/${encodeURIComponent(userId)}/role`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      }
+    );
+  },
+
+  removeMember(groupId: string, userId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/groups/${encodeURIComponent(
+        groupId
+      )}/members/${encodeURIComponent(userId)}`,
       { method: "DELETE" }
     );
   },

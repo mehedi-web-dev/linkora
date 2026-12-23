@@ -26,6 +26,7 @@ export function Navbar() {
     { href: "/home", label: "Home" },
     { href: "/dashboard", label: "Dashboard" },
     { href: "/friends", label: "Friends" },
+    { href: "/groups", label: "Groups" },
     { href: "/profile", label: "Profile" },
   ];
 
@@ -45,7 +46,8 @@ export function Navbar() {
             {navItems.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href === "/profile" && pathname.startsWith("/profile/"));
+                (item.href === "/profile" && pathname.startsWith("/profile/")) ||
+                (item.href === "/groups" && pathname.startsWith("/groups/"));
               return (
                 <Link
                   key={item.href}
