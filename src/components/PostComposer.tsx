@@ -84,12 +84,12 @@ export function PostComposer({ onCreated }: PostComposerProps) {
   const chipBase =
     "rounded-full px-3 py-1 text-xs font-medium transition-colors border";
   const chipActive =
-    "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950";
+    "border-accent bg-accent text-accent-foreground";
   const chipIdle =
-    "border-black/[.08] text-zinc-600 hover:bg-black/[.04] dark:border-white/[.145] dark:text-zinc-400 dark:hover:bg-white/[.08]";
+    "border-border text-muted hover:bg-surface-muted hover:text-foreground";
 
   return (
-    <section className="rounded-2xl border border-black/[.08] bg-white p-5 shadow-sm sm:p-6 dark:border-white/[.145] dark:bg-zinc-950">
+    <section className="lk-card p-5 sm:p-6">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <div className="flex items-start gap-3.5">
           <UserAvatar user={user} />
@@ -104,9 +104,9 @@ export function PostComposer({ onCreated }: PostComposerProps) {
               }?`}
               disabled={isSubmitting}
               aria-label="Post content"
-              className="w-full resize-y rounded-xl border border-black/[.1] bg-zinc-50/60 p-3 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 focus:bg-white disabled:opacity-60 dark:border-white/[.14] dark:bg-zinc-900/60 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-zinc-900"
+              className="lk-textarea resize-y bg-surface-muted/60 focus:bg-surface"
             />
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-muted">
               <span>Share text, an image URL, or a video URL</span>
               <span>
                 {content.length}/{MAX_CONTENT_LENGTH}
@@ -119,7 +119,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="composer-media-url"
-              className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              className="text-xs font-medium text-foreground"
             >
               {mediaMode === "image" ? "Image URL" : "Video URL"}
             </label>
@@ -135,7 +135,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
                   : "https://example.com/video.mp4"
               }
               disabled={isSubmitting}
-              className="h-10 rounded-xl border border-black/[.12] bg-white px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 disabled:opacity-60 dark:border-white/[.16] dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
+              className="lk-input"
             />
           </div>
         )}
@@ -149,7 +149,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[.06] pt-3 dark:border-white/[.08]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -186,7 +186,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as PostVisibility)}
               disabled={isSubmitting}
-              className="h-9 rounded-full border border-black/[.1] bg-white px-3 text-xs font-medium text-zinc-800 outline-none transition-colors focus:border-zinc-950 dark:border-white/[.16] dark:bg-zinc-900 dark:text-zinc-200 dark:focus:border-zinc-300"
+              className="lk-select h-9 w-auto rounded-full px-3 text-xs font-medium"
             >
               <option value="public">Public</option>
               <option value="friends">Friends</option>
@@ -196,7 +196,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex h-9 items-center justify-center rounded-full bg-foreground px-5 text-xs font-medium text-background transition-colors hover:bg-[#383838] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-[#ccc]"
+              className="lk-btn lk-btn-primary h-9 px-5 text-xs"
             >
               {isSubmitting ? "Posting..." : "Post"}
             </button>

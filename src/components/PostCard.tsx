@@ -77,14 +77,22 @@ export function PostCard({
   const [imageFailed, setImageFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [reactionSummary, setReactionSummary] =
-    useState<ReactionSummary>(EMPTY_REACTIONS);
+  const [reactionSummary, setReactionSummary] = useState<ReactionSummary>(() =>
+    post.reactionCounts !== undefined
+      ? {
+          reactionCount: post.reactionCount ?? 0,
+          reactionCounts: post.reactionCounts,
+          userReaction: post.userReaction ?? null,
+        }
+      : EMPTY_REACTIONS
+  );
   const [isUpdatingReaction, setIsUpdatingReaction] = useState(false);
 
   const [comments, setComments] = useState<CommentItem[]>([]);
-  const [commentCount, setCommentCount] = useState(0);
+  const [commentCount, setCommentCount] = useState(post.commentCount ?? 0);
+  const [hasLoadedComments, setHasLoadedComments] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
-  const [isLoadingComments, setIsLoadingComments] = useState(true);
+  const [isLoadingComments, setIsLoadingComments] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
 
   const [editContent, setEditContent] = useState(post.content);
@@ -97,11 +105,13 @@ export function PostCard({
   const [editMediaUrl, setEditMediaUrl] = useState(post.media?.url || "");
 
   const loadComments = useCallback(async () => {
+    setIsLoadingComments(true);
     setCommentsError(null);
     try {
       const res = await commentsApi.list(post.id);
       setComments(res.comments);
       setCommentCount(res.commentCount);
+      setHasLoadedComments(true);
     } catch (err) {
       setCommentsError(
         err instanceof ApiError ? err.message : "Failed to load comments."
@@ -111,33 +121,30 @@ export function PostCard({
     }
   }, [post.id]);
 
+  // Fallback only if post was created/hydrated without embedded engagement counts
   useEffect(() => {
+    if (post.reactionCounts !== undefined) return;
     let active = true;
 
-    async function loadEngagement() {
-      try {
-        const [reactRes, commRes] = await Promise.all([
-          reactionsApi.get(post.id),
-          commentsApi.list(post.id),
-        ]);
-        if (!active) return;
-        setReactionSummary(reactRes);
-        setComments(commRes.comments);
-        setCommentCount(commRes.commentCount);
-      } catch {
-        // Keep card usable even if engagement fetch fails transiently
-      } finally {
-        if (active) {
-          setIsLoadingComments(false);
-        }
-      }
-    }
+    reactionsApi
+      .get(post.id)
+      .then((reactRes) => {
+        if (active) setReactionSummary(reactRes);
+      })
+      .catch(() => {});
 
-    loadEngagement();
     return () => {
       active = false;
     };
-  }, [post.id]);
+  }, [post.id, post.reactionCounts]);
+
+  function handleToggleComments() {
+    const nextOpen = !isCommentsOpen;
+    setIsCommentsOpen(nextOpen);
+    if (nextOpen && !hasLoadedComments) {
+      loadComments();
+    }
+  }
 
   async function handleReact(type: ReactionType) {
     if (isUpdatingReaction) return;
@@ -230,7 +237,7 @@ export function PostCard({
   }
 
   return (
-    <article className="rounded-2xl border border-black/[.08] bg-white p-5 shadow-sm sm:p-6 dark:border-white/[.145] dark:bg-zinc-950">
+    <article className="lk-card p-5 sm:p-6">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -455,7 +462,7 @@ export function PostCard({
             isCommentsOpen={isCommentsOpen}
             isUpdating={isUpdatingReaction}
             onReact={handleReact}
-            onToggleComments={() => setIsCommentsOpen((prev) => !prev)}
+            onToggleComments={handleToggleComments}
           />
 
           {isCommentsOpen && (

@@ -73,6 +73,10 @@ export interface Post {
   content: string;
   media: PostMedia | null;
   visibility: PostVisibility;
+  reactionCount?: number;
+  reactionCounts?: ReactionCounts;
+  userReaction?: ReactionType | null;
+  commentCount?: number;
   createdAt: string;
   updatedAt: string;
 }

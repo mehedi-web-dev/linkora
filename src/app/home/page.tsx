@@ -101,15 +101,15 @@ function HomeFeedContent() {
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 font-sans dark:bg-black">
+    <div className="flex flex-1 flex-col bg-background font-sans">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             News Feed
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-muted">
             Updates from you, your friends, and the Linkora community.
           </p>
         </div>
@@ -135,17 +135,17 @@ function HomeFeedContent() {
         )}
 
         {isLoading ? (
-          <div className="flex items-center justify-center rounded-2xl border border-black/[.08] bg-white py-16 dark:border-white/[.145] dark:bg-zinc-950">
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <div className="lk-card flex items-center justify-center py-16">
+            <p className="text-sm text-muted">
               Loading feed...
             </p>
           </div>
         ) : posts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-black/[.08] bg-white px-6 py-16 text-center dark:border-white/[.145] dark:bg-zinc-950">
-            <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+          <div className="lk-card flex flex-col items-center justify-center px-6 py-16 text-center">
+            <p className="text-sm font-medium text-foreground">
               Your feed is empty
             </p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-xs text-muted">
               Share your first post above or connect with friends to see their
               updates.
             </p>
@@ -168,7 +168,7 @@ function HomeFeedContent() {
                   type="button"
                   onClick={handleLoadMore}
                   disabled={isLoadingMore}
-                  className="flex h-10 items-center justify-center rounded-full border border-black/[.08] bg-white px-6 text-sm font-medium text-zinc-900 transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.145] dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-[#1a1a1a]"
+                  className="lk-btn lk-btn-secondary h-10 px-6 text-sm"
                 >
                   {isLoadingMore ? "Loading more..." : "Load more posts"}
                 </button>

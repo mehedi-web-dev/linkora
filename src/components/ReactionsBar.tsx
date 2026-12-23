@@ -33,8 +33,8 @@ export function ReactionsBar({
   onToggleComments,
 }: ReactionsBarProps) {
   return (
-    <div className="mt-4 flex flex-col gap-3 border-t border-black/[.06] pt-3 dark:border-white/[.08]">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+    <div className="mt-4 flex flex-col gap-3 border-t border-border pt-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>
           {summary.reactionCount}{" "}
           {summary.reactionCount === 1 ? "reaction" : "reactions"}
@@ -49,7 +49,7 @@ export function ReactionsBar({
         <button
           type="button"
           onClick={onToggleComments}
-          className="font-medium text-zinc-700 underline-offset-4 hover:underline dark:text-zinc-300"
+          className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           {commentCount} {commentCount === 1 ? "comment" : "comments"}{" "}
           {isCommentsOpen ? "▲" : "▼"}
@@ -71,8 +71,8 @@ export function ReactionsBar({
               title={option.label}
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
                 isActive
-                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                  : "border-black/[.08] bg-zinc-50/70 text-zinc-700 hover:bg-black/[.05] dark:border-white/[.12] dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:bg-white/[.08]"
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "border-border bg-surface-muted/70 text-foreground hover:bg-surface-muted"
               }`}
             >
               <span aria-hidden="true">{option.emoji}</span>

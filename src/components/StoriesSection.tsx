@@ -82,14 +82,14 @@ export function StoriesSection() {
   return (
     <section
       aria-label="Stories"
-      className="rounded-2xl border border-black/[.08] bg-white p-5 shadow-sm dark:border-white/[.145] dark:bg-zinc-950"
+      className="lk-card p-5"
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3.5 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+          <h2 className="text-sm font-semibold text-foreground">
             Stories
           </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-muted">
             Active for 24 hours
           </p>
         </div>
@@ -97,7 +97,7 @@ export function StoriesSection() {
         <button
           type="button"
           onClick={() => setIsCreatorOpen(true)}
-          className="flex h-8 items-center justify-center rounded-full bg-foreground px-4 text-xs font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
+          className="lk-btn lk-btn-primary h-8 px-4 text-xs"
         >
           + Add story
         </button>
