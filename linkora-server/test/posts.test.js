@@ -190,6 +190,16 @@ function createInMemoryCollection(docs = []) {
       docs.splice(idx, 1);
       return { deletedCount: 1 };
     },
+    async deleteMany(query) {
+      let deletedCount = 0;
+      for (let i = docs.length - 1; i >= 0; i -= 1) {
+        if (matchesQuery(docs[i], query)) {
+          docs.splice(i, 1);
+          deletedCount += 1;
+        }
+      }
+      return { deletedCount };
+    },
   };
 }
 
@@ -197,6 +207,8 @@ describe('News Feed & Post Management API', () => {
   let usersCol;
   let friendshipsCol;
   let postsCol;
+  let reactionsCol;
+  let commentsCol;
   const originalEnv = { ...process.env };
 
   beforeEach(async () => {
@@ -210,6 +222,8 @@ describe('News Feed & Post Management API', () => {
     usersCol = createInMemoryCollection();
     friendshipsCol = createInMemoryCollection();
     postsCol = createInMemoryCollection();
+    reactionsCol = createInMemoryCollection();
+    commentsCol = createInMemoryCollection();
 
     const fakeDb = {
       command: mock.fn(async () => ({ ok: 1 })),
@@ -217,6 +231,8 @@ describe('News Feed & Post Management API', () => {
         if (name === 'users') return usersCol;
         if (name === 'friendships') return friendshipsCol;
         if (name === 'posts') return postsCol;
+        if (name === 'reactions') return reactionsCol;
+        if (name === 'comments') return commentsCol;
         throw new Error(`Unexpected collection: ${name}`);
       }),
     };

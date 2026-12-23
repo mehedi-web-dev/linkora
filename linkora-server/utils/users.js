@@ -4,6 +4,8 @@ const { getDb } = require('../db/mongo');
 let emailIndexEnsured = false;
 let friendshipIndexesEnsured = false;
 const postIndexesEnsuredDbs = new WeakSet();
+const reactionIndexesEnsuredDbs = new WeakSet();
+const commentIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -45,6 +47,34 @@ async function getPostsCollection() {
   return posts;
 }
 
+async function getReactionsCollection() {
+  const db = getDb();
+  const reactions = db.collection('reactions');
+  if (
+    !reactionIndexesEnsuredDbs.has(db) &&
+    typeof reactions.createIndex === 'function'
+  ) {
+    await reactions.createIndex({ postId: 1, userId: 1 }, { unique: true });
+    await reactions.createIndex({ postId: 1, type: 1 });
+    reactionIndexesEnsuredDbs.add(db);
+  }
+  return reactions;
+}
+
+async function getCommentsCollection() {
+  const db = getDb();
+  const comments = db.collection('comments');
+  if (
+    !commentIndexesEnsuredDbs.has(db) &&
+    typeof comments.createIndex === 'function'
+  ) {
+    await comments.createIndex({ postId: 1, createdAt: 1 });
+    await comments.createIndex({ parentId: 1, createdAt: 1 });
+    commentIndexesEnsuredDbs.add(db);
+  }
+  return comments;
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -79,6 +109,8 @@ module.exports = {
   getUsersCollection,
   getFriendshipsCollection,
   getPostsCollection,
+  getReactionsCollection,
+  getCommentsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,

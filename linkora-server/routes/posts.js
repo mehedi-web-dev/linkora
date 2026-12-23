@@ -5,10 +5,13 @@ const {
   getUsersCollection,
   getFriendshipsCollection,
   getPostsCollection,
+  getReactionsCollection,
+  getCommentsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
 } = require('../utils/users');
+const { getEngagementMap, emptyEngagement } = require('../utils/engagement');
 
 const router = express.Router();
 
@@ -152,7 +155,7 @@ function validatePostInput(body, { isUpdate = false } = {}) {
   return { parsed };
 }
 
-function formatPost(post, author) {
+function formatPost(post, author, engagement = emptyEngagement()) {
   return {
     id: String(post._id),
     authorId: String(post.authorId),
@@ -160,6 +163,10 @@ function formatPost(post, author) {
     content: post.content || '',
     media: post.media || null,
     visibility: post.visibility,
+    reactionCount: engagement.reactionCount,
+    reactionCounts: engagement.reactionCounts,
+    userReaction: engagement.userReaction,
+    commentCount: engagement.commentCount,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt || post.createdAt,
   };
@@ -295,9 +302,17 @@ async function handleGetFeed(req, res) {
       usersCol,
       docs.map((doc) => String(doc.authorId))
     );
+    const engagementMap = await getEngagementMap(
+      docs.map((doc) => String(doc._id)),
+      meId
+    );
 
     const posts = docs.map((doc) =>
-      formatPost(doc, authorsMap.get(String(doc.authorId)) || null)
+      formatPost(
+        doc,
+        authorsMap.get(String(doc.authorId)) || null,
+        engagementMap.get(String(doc._id))
+      )
     );
 
     const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -363,9 +378,14 @@ router.get('/:id', async (req, res) => {
       { _id: toUserObjectId(post.authorId) },
       { projection: { passwordHash: 0 } }
     );
+    const engagementMap = await getEngagementMap([String(post._id)], meId);
 
     return res.json({
-      post: formatPost(post, authorDoc ? formatUser(authorDoc) : null),
+      post: formatPost(
+        post,
+        authorDoc ? formatUser(authorDoc) : null,
+        engagementMap.get(String(post._id))
+      ),
     });
   } catch (err) {
     return handleRouteError(res, err);
@@ -424,9 +444,14 @@ async function handleUpdatePost(req, res) {
       { _id: toUserObjectId(meId) },
       { projection: { passwordHash: 0 } }
     );
+    const engagementMap = await getEngagementMap([String(post._id)], meId);
 
     return res.json({
-      post: formatPost(updated, authorDoc ? formatUser(authorDoc) : null),
+      post: formatPost(
+        updated,
+        authorDoc ? formatUser(authorDoc) : null,
+        engagementMap.get(String(post._id))
+      ),
     });
   } catch (err) {
     return handleRouteError(res, err);
@@ -462,6 +487,16 @@ router.delete('/:id', async (req, res) => {
     }
 
     await postsCol.deleteOne({ _id: toUserObjectId(id) });
+
+    const reactionsCol = await getReactionsCollection();
+    const commentsCol = await getCommentsCollection();
+    if (typeof reactionsCol.deleteMany === 'function') {
+      await reactionsCol.deleteMany({ postId: String(id) });
+    }
+    if (typeof commentsCol.deleteMany === 'function') {
+      await commentsCol.deleteMany({ postId: String(id) });
+    }
+
     return res.json({ message: 'Post deleted successfully' });
   } catch (err) {
     return handleRouteError(res, err);
