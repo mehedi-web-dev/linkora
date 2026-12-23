@@ -1,5 +1,7 @@
 import type {
   AuthResponse,
+  CommentItem,
+  CommentsListResponse,
   CreatePostPayload,
   FeedResponse,
   FriendRequestItem,
@@ -9,6 +11,8 @@ import type {
   MeResponse,
   Post,
   ProfileUpdatePayload,
+  ReactionSummary,
+  ReactionType,
   RefreshResponse,
   RegisterPayload,
   UpdatePostPayload,
@@ -287,6 +291,75 @@ export const postsApi = {
   remove(postId: string) {
     return apiFetch<{ message: string }>(
       `/api/posts/${encodeURIComponent(postId)}`,
+      { method: "DELETE" }
+    );
+  },
+};
+
+export const reactionsApi = {
+  get(postId: string) {
+    return apiFetch<ReactionSummary>(
+      `/api/posts/${encodeURIComponent(postId)}/reactions`,
+      { method: "GET" }
+    );
+  },
+
+  set(postId: string, type: ReactionType) {
+    return apiFetch<ReactionSummary>(
+      `/api/posts/${encodeURIComponent(postId)}/reactions`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ type }),
+      }
+    );
+  },
+
+  remove(postId: string) {
+    return apiFetch<ReactionSummary>(
+      `/api/posts/${encodeURIComponent(postId)}/reactions`,
+      { method: "DELETE" }
+    );
+  },
+};
+
+export const commentsApi = {
+  list(postId: string) {
+    return apiFetch<CommentsListResponse>(
+      `/api/posts/${encodeURIComponent(postId)}/comments`,
+      { method: "GET" }
+    );
+  },
+
+  create(postId: string, content: string, parentId?: string | null) {
+    return apiFetch<{ comment: CommentItem }>(
+      `/api/posts/${encodeURIComponent(postId)}/comments`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          content,
+          ...(parentId ? { parentId } : {}),
+        }),
+      }
+    );
+  },
+
+  update(postId: string, commentId: string, content: string) {
+    return apiFetch<{ comment: CommentItem }>(
+      `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(
+        commentId
+      )}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ content }),
+      }
+    );
+  },
+
+  remove(postId: string, commentId: string) {
+    return apiFetch<{ message: string; deletedCount: number }>(
+      `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(
+        commentId
+      )}`,
       { method: "DELETE" }
     );
   },

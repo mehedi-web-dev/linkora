@@ -102,6 +102,33 @@ export interface UpdatePostPayload {
   media?: PostMedia | null;
 }
 
+export type ReactionType = "like" | "love" | "haha" | "wow" | "sad" | "angry";
+
+export type ReactionCounts = Record<ReactionType, number>;
+
+export interface ReactionSummary {
+  reactionCount: number;
+  reactionCounts: ReactionCounts;
+  userReaction: ReactionType | null;
+}
+
+export interface CommentItem {
+  id: string;
+  postId: string;
+  authorId: string;
+  author: User | null;
+  parentId: string | null;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+  replies: CommentItem[];
+}
+
+export interface CommentsListResponse {
+  comments: CommentItem[];
+  commentCount: number;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;

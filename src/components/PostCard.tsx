@@ -1,10 +1,20 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { CommentsSection } from "@/components/CommentsSection";
+import { ReactionsBar } from "@/components/ReactionsBar";
 import { UserAvatar } from "@/components/UserAvatar";
-import { ApiError, postsApi } from "@/lib/api";
-import type { Post, PostMediaType, PostVisibility } from "@/lib/auth-types";
+import { useAuth } from "@/context/AuthContext";
+import { ApiError, commentsApi, postsApi, reactionsApi } from "@/lib/api";
+import type {
+  CommentItem,
+  Post,
+  PostMediaType,
+  PostVisibility,
+  ReactionSummary,
+  ReactionType,
+} from "@/lib/auth-types";
 
 interface PostCardProps {
   post: Post;
@@ -40,18 +50,42 @@ function formatTimestamp(iso: string): string {
   });
 }
 
+const EMPTY_REACTIONS: ReactionSummary = {
+  reactionCount: 0,
+  reactionCounts: {
+    like: 0,
+    love: 0,
+    haha: 0,
+    wow: 0,
+    sad: 0,
+    angry: 0,
+  },
+  userReaction: null,
+};
+
 export function PostCard({
   post,
   isOwner,
   onUpdated,
   onDeleted,
 }: PostCardProps) {
+  const { user } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [reactionSummary, setReactionSummary] =
+    useState<ReactionSummary>(EMPTY_REACTIONS);
+  const [isUpdatingReaction, setIsUpdatingReaction] = useState(false);
+
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [commentCount, setCommentCount] = useState(0);
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [isLoadingComments, setIsLoadingComments] = useState(true);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
 
   const [editContent, setEditContent] = useState(post.content);
   const [editVisibility, setEditVisibility] = useState<PostVisibility>(
@@ -61,6 +95,68 @@ export function PostCard({
     post.media ? post.media.type : "none"
   );
   const [editMediaUrl, setEditMediaUrl] = useState(post.media?.url || "");
+
+  const loadComments = useCallback(async () => {
+    setCommentsError(null);
+    try {
+      const res = await commentsApi.list(post.id);
+      setComments(res.comments);
+      setCommentCount(res.commentCount);
+    } catch (err) {
+      setCommentsError(
+        err instanceof ApiError ? err.message : "Failed to load comments."
+      );
+    } finally {
+      setIsLoadingComments(false);
+    }
+  }, [post.id]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadEngagement() {
+      try {
+        const [reactRes, commRes] = await Promise.all([
+          reactionsApi.get(post.id),
+          commentsApi.list(post.id),
+        ]);
+        if (!active) return;
+        setReactionSummary(reactRes);
+        setComments(commRes.comments);
+        setCommentCount(commRes.commentCount);
+      } catch {
+        // Keep card usable even if engagement fetch fails transiently
+      } finally {
+        if (active) {
+          setIsLoadingComments(false);
+        }
+      }
+    }
+
+    loadEngagement();
+    return () => {
+      active = false;
+    };
+  }, [post.id]);
+
+  async function handleReact(type: ReactionType) {
+    if (isUpdatingReaction) return;
+    setIsUpdatingReaction(true);
+    setError(null);
+    try {
+      const nextSummary =
+        reactionSummary.userReaction === type
+          ? await reactionsApi.remove(post.id)
+          : await reactionsApi.set(post.id, type);
+      setReactionSummary(nextSummary);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Failed to update reaction."
+      );
+    } finally {
+      setIsUpdatingReaction(false);
+    }
+  }
 
   const author = post.author;
   const authorName =
@@ -349,6 +445,30 @@ export function PostCard({
             </div>
           )}
         </div>
+      )}
+
+      {!isEditing && (
+        <>
+          <ReactionsBar
+            summary={reactionSummary}
+            commentCount={commentCount}
+            isCommentsOpen={isCommentsOpen}
+            isUpdating={isUpdatingReaction}
+            onReact={handleReact}
+            onToggleComments={() => setIsCommentsOpen((prev) => !prev)}
+          />
+
+          {isCommentsOpen && (
+            <CommentsSection
+              postId={post.id}
+              currentUserId={user?.id || null}
+              comments={comments}
+              isLoading={isLoadingComments}
+              error={commentsError}
+              onRefreshComments={loadComments}
+            />
+          )}
+        </>
       )}
     </article>
   );
