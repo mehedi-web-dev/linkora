@@ -6,6 +6,7 @@ let friendshipIndexesEnsured = false;
 const postIndexesEnsuredDbs = new WeakSet();
 const reactionIndexesEnsuredDbs = new WeakSet();
 const commentIndexesEnsuredDbs = new WeakSet();
+const storyIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -75,6 +76,20 @@ async function getCommentsCollection() {
   return comments;
 }
 
+async function getStoriesCollection() {
+  const db = getDb();
+  const stories = db.collection('stories');
+  if (
+    !storyIndexesEnsuredDbs.has(db) &&
+    typeof stories.createIndex === 'function'
+  ) {
+    await stories.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    await stories.createIndex({ authorId: 1, expiresAt: -1, createdAt: -1 });
+    storyIndexesEnsuredDbs.add(db);
+  }
+  return stories;
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -111,6 +126,7 @@ module.exports = {
   getPostsCollection,
   getReactionsCollection,
   getCommentsCollection,
+  getStoriesCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
