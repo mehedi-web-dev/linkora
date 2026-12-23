@@ -1,13 +1,17 @@
 import type {
   AuthResponse,
+  CreatePostPayload,
+  FeedResponse,
   FriendRequestItem,
   FriendsOverviewResponse,
   FriendSuggestion,
   LoginPayload,
   MeResponse,
+  Post,
   ProfileUpdatePayload,
   RefreshResponse,
   RegisterPayload,
+  UpdatePostPayload,
   UserSearchResult,
 } from "./auth-types";
 
@@ -244,6 +248,45 @@ export const friendsApi = {
   unfriend(friendUserId: string) {
     return apiFetch<{ message: string }>(
       `/api/friends/${encodeURIComponent(friendUserId)}`,
+      { method: "DELETE" }
+    );
+  },
+};
+
+export const postsApi = {
+  getFeed(page = 1, limit = 10, authorId?: string) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    if (authorId) {
+      params.set("authorId", authorId);
+    }
+    return apiFetch<FeedResponse>(`/api/posts/feed?${params.toString()}`, {
+      method: "GET",
+    });
+  },
+
+  create(payload: CreatePostPayload) {
+    return apiFetch<{ post: Post }>("/api/posts", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  update(postId: string, payload: UpdatePostPayload) {
+    return apiFetch<{ post: Post }>(
+      `/api/posts/${encodeURIComponent(postId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  remove(postId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/posts/${encodeURIComponent(postId)}`,
       { method: "DELETE" }
     );
   },

@@ -57,6 +57,51 @@ export interface FriendSuggestion {
   mutualFriendsCount: number;
 }
 
+export type PostVisibility = "public" | "friends" | "private";
+export type PostMediaType = "image" | "video";
+
+export interface PostMedia {
+  type: PostMediaType;
+  url: string;
+  thumbnailUrl?: string;
+}
+
+export interface Post {
+  id: string;
+  authorId: string;
+  author: User | null;
+  content: string;
+  media: PostMedia | null;
+  visibility: PostVisibility;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PostPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface FeedResponse {
+  posts: Post[];
+  pagination: PostPagination;
+}
+
+export interface CreatePostPayload {
+  content?: string;
+  visibility?: PostVisibility;
+  media?: PostMedia | null;
+}
+
+export interface UpdatePostPayload {
+  content?: string;
+  visibility?: PostVisibility;
+  media?: PostMedia | null;
+}
+
 export interface AuthResponse {
   user: User;
   accessToken: string;

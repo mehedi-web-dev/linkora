@@ -23,6 +23,7 @@ export function Navbar() {
   }
 
   const navItems = [
+    { href: "/home", label: "Home" },
     { href: "/dashboard", label: "Dashboard" },
     { href: "/friends", label: "Friends" },
     { href: "/profile", label: "Profile" },
