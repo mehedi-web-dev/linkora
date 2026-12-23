@@ -17,6 +17,7 @@ const groupsRoutes = require('./routes/groups');
 const notificationsRoutes = require('./routes/notifications');
 const conversationsRoutes = require('./routes/conversations');
 const messagesRoutes = require('./routes/messages');
+const uploadsRoutes = require('./routes/uploads');
 
 const envPath = path.join(__dirname, '.env');
 if (fs.existsSync(envPath)) {
@@ -24,7 +25,7 @@ if (fs.existsSync(envPath)) {
 }
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 4000;
 
 app.use(corsMiddleware);
 app.use(express.json());
@@ -38,6 +39,7 @@ app.use('/api/groups', groupsRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/conversations', conversationsRoutes);
 app.use('/api/messages', messagesRoutes);
+app.use('/api/uploads', uploadsRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'linkora-server is running' });

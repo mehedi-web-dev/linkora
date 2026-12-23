@@ -12,6 +12,7 @@ const groupMemberIndexesEnsuredDbs = new WeakSet();
 const notificationIndexesEnsuredDbs = new WeakSet();
 const conversationIndexesEnsuredDbs = new WeakSet();
 const messageIndexesEnsuredDbs = new WeakSet();
+const uploadIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -171,6 +172,20 @@ async function getMessagesCollection() {
   return messages;
 }
 
+async function getUploadsCollection() {
+  const db = getDb();
+  const uploads = db.collection('uploads');
+  if (
+    !uploadIndexesEnsuredDbs.has(db) &&
+    typeof uploads.createIndex === 'function'
+  ) {
+    await uploads.createIndex({ ownerId: 1, createdAt: -1 });
+    await uploads.createIndex({ publicId: 1 }, { unique: true, sparse: true });
+    uploadIndexesEnsuredDbs.add(db);
+  }
+  return uploads;
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -213,6 +228,7 @@ module.exports = {
   getNotificationsCollection,
   getConversationsCollection,
   getMessagesCollection,
+  getUploadsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
