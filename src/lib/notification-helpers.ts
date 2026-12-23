@@ -18,6 +18,10 @@ export function getNotificationHref(notification: NotificationItem): string {
       return notification.entityId
         ? `/groups/${notification.entityId}`
         : "/groups";
+    case "new_message":
+      return notification.entityId
+        ? `/messages?conversation=${encodeURIComponent(notification.entityId)}`
+        : "/messages";
     default:
       return "/notifications";
   }

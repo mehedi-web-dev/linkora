@@ -212,7 +212,8 @@ export type NotificationType =
   | "group_request_approved"
   | "group_request_rejected"
   | "group_role_changed"
-  | "group_member_removed";
+  | "group_member_removed"
+  | "new_message";
 
 export interface NotificationItem {
   id: string;
@@ -230,6 +231,63 @@ export interface NotificationsListResponse {
   notifications: NotificationItem[];
   unreadCount: number;
   pagination: PostPagination;
+}
+
+export type ConversationType = "direct" | "group";
+export type MessageStatus = "sent" | "delivered" | "read";
+
+export interface LastMessageSummary {
+  messageId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface Conversation {
+  id: string;
+  type: ConversationType;
+  name: string;
+  participantIds: string[];
+  participants: User[];
+  createdBy: string;
+  lastMessage: LastMessageSummary | null;
+  unreadCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MessageReplyRef {
+  id: string;
+  senderId: string;
+  content: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  sender: User | null;
+  content: string;
+  replyToId: string | null;
+  replyTo: MessageReplyRef | null;
+  status: MessageStatus;
+  deliveredTo: string[];
+  readBy: string[];
+  isEdited: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MessagesPageResponse {
+  messages: ChatMessage[];
+  pagination: PostPagination;
+}
+
+export interface CreateConversationPayload {
+  type?: ConversationType;
+  participantId?: string;
+  name?: string;
+  participantIds?: string[];
 }
 
 export interface AuthResponse {

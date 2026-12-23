@@ -28,6 +28,7 @@ export function Navbar() {
     { href: "/dashboard", label: "Dashboard" },
     { href: "/friends", label: "Friends" },
     { href: "/groups", label: "Groups" },
+    { href: "/messages", label: "Messages" },
     { href: "/profile", label: "Profile" },
   ];
 

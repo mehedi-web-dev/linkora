@@ -1,7 +1,10 @@
 import type {
   AuthResponse,
+  ChatMessage,
   CommentItem,
   CommentsListResponse,
+  Conversation,
+  CreateConversationPayload,
   CreateGroupPayload,
   CreatePostPayload,
   CreateStoryPayload,
@@ -15,6 +18,7 @@ import type {
   GroupRole,
   LoginPayload,
   MeResponse,
+  MessagesPageResponse,
   NotificationItem,
   NotificationsListResponse,
   Post,
@@ -565,6 +569,93 @@ export const notificationsApi = {
   remove(id: string) {
     return apiFetch<{ message: string }>(
       `/api/notifications/${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
+  },
+};
+
+export const conversationsApi = {
+  list() {
+    return apiFetch<{ conversations: Conversation[] }>("/api/conversations", {
+      method: "GET",
+    });
+  },
+
+  create(payload: CreateConversationPayload) {
+    return apiFetch<{ conversation: Conversation; created: boolean }>(
+      "/api/conversations",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  getById(id: string) {
+    return apiFetch<{ conversation: Conversation }>(
+      `/api/conversations/${encodeURIComponent(id)}`,
+      { method: "GET" }
+    );
+  },
+
+  getMessages(
+    conversationId: string,
+    page = 1,
+    limit = 30,
+    order: "newest" | "oldest" = "newest"
+  ) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+      order,
+    });
+    return apiFetch<MessagesPageResponse>(
+      `/api/conversations/${encodeURIComponent(
+        conversationId
+      )}/messages?${params.toString()}`,
+      { method: "GET" }
+    );
+  },
+
+  sendMessage(
+    conversationId: string,
+    content: string,
+    replyToId?: string | null
+  ) {
+    return apiFetch<{ message: ChatMessage }>(
+      `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          content,
+          ...(replyToId ? { replyToId } : {}),
+        }),
+      }
+    );
+  },
+
+  markRead(conversationId: string) {
+    return apiFetch<{ message: string; modifiedCount: number }>(
+      `/api/conversations/${encodeURIComponent(conversationId)}/read`,
+      { method: "PATCH" }
+    );
+  },
+};
+
+export const messagesApi = {
+  update(messageId: string, content: string) {
+    return apiFetch<{ message: ChatMessage }>(
+      `/api/messages/${encodeURIComponent(messageId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ content }),
+      }
+    );
+  },
+
+  remove(messageId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/messages/${encodeURIComponent(messageId)}`,
       { method: "DELETE" }
     );
   },
