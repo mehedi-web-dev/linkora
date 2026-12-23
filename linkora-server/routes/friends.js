@@ -8,6 +8,7 @@ const {
   formatUser,
   handleRouteError,
 } = require('../utils/users');
+const { NOTIFICATION_TYPES, createNotification } = require('../utils/notifications');
 
 const router = express.Router();
 
@@ -315,6 +316,14 @@ router.post('/requests', async (req, res) => {
 
     const result = await friendshipsCol.insertOne(doc);
 
+    await createNotification({
+      recipientId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.FRIEND_REQUEST,
+      entityId: result.insertedId,
+      message: 'sent you a friend request',
+    });
+
     return res.status(201).json({
       request: {
         requestId: String(result.insertedId),
@@ -367,6 +376,14 @@ router.post('/requests/:id/accept', async (req, res) => {
       { _id: toUserObjectId(id) },
       { $set: { status: 'accepted', updatedAt } }
     );
+
+    await createNotification({
+      recipientId: requestDoc.requesterId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.FRIEND_REQUEST_ACCEPTED,
+      entityId: requestDoc._id,
+      message: 'accepted your friend request',
+    });
 
     const usersCol = await getUsersCollection();
     const requester = await usersCol.findOne(
@@ -422,6 +439,15 @@ router.post('/requests/:id/reject', async (req, res) => {
     }
 
     await friendshipsCol.deleteOne({ _id: toUserObjectId(id) });
+
+    await createNotification({
+      recipientId: requestDoc.requesterId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.FRIEND_REQUEST_REJECTED,
+      entityId: requestDoc._id,
+      message: 'declined your friend request',
+    });
+
     return res.json({ message: 'Friend request rejected' });
   } catch (err) {
     return handleRouteError(res, err);

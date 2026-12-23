@@ -9,6 +9,7 @@ const commentIndexesEnsuredDbs = new WeakSet();
 const storyIndexesEnsuredDbs = new WeakSet();
 const groupIndexesEnsuredDbs = new WeakSet();
 const groupMemberIndexesEnsuredDbs = new WeakSet();
+const notificationIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -122,6 +123,20 @@ async function getGroupMembersCollection() {
   return members;
 }
 
+async function getNotificationsCollection() {
+  const db = getDb();
+  const notifications = db.collection('notifications');
+  if (
+    !notificationIndexesEnsuredDbs.has(db) &&
+    typeof notifications.createIndex === 'function'
+  ) {
+    await notifications.createIndex({ recipientId: 1, createdAt: -1 });
+    await notifications.createIndex({ recipientId: 1, isRead: 1, createdAt: -1 });
+    notificationIndexesEnsuredDbs.add(db);
+  }
+  return notifications;
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -161,6 +176,7 @@ module.exports = {
   getStoriesCollection,
   getGroupsCollection,
   getGroupMembersCollection,
+  getNotificationsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,

@@ -15,6 +15,7 @@ const {
   getEngagementMap,
   emptyEngagement,
 } = require('../utils/engagement');
+const { NOTIFICATION_TYPES, createNotification } = require('../utils/notifications');
 
 const router = express.Router();
 
@@ -123,6 +124,14 @@ async function handleUpsertReaction(req, res) {
 
     const engagementMap = await getEngagementMap([postId], meId);
     const summary = engagementMap.get(String(postId)) || emptyEngagement();
+
+    await createNotification({
+      recipientId: access.post.authorId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.POST_REACTION,
+      entityId: postId,
+      message: `reacted (${type}) to your post`,
+    });
 
     return res.status(statusCode).json({
       reaction: {
@@ -264,12 +273,13 @@ router.post('/:postId/comments', async (req, res) => {
 
     const commentsCol = await getCommentsCollection();
     let normalizedParentId = null;
+    let parentDoc = null;
 
     if (parentId !== undefined && parentId !== null && parentId !== '') {
       if (typeof parentId !== 'string' || !ObjectId.isValid(parentId)) {
         return res.status(400).json({ error: 'Invalid parentId' });
       }
-      const parentDoc = await commentsCol.findOne({
+      parentDoc = await commentsCol.findOne({
         _id: toUserObjectId(parentId),
         postId: String(postId),
       });
@@ -290,6 +300,33 @@ router.post('/:postId/comments', async (req, res) => {
     };
 
     const result = await commentsCol.insertOne(doc);
+
+    if (parentDoc) {
+      await createNotification({
+        recipientId: parentDoc.authorId,
+        actorId: meId,
+        type: NOTIFICATION_TYPES.COMMENT_REPLY,
+        entityId: result.insertedId,
+        message: 'replied to your comment',
+      });
+      if (String(access.post.authorId) !== String(parentDoc.authorId)) {
+        await createNotification({
+          recipientId: access.post.authorId,
+          actorId: meId,
+          type: NOTIFICATION_TYPES.POST_COMMENT,
+          entityId: result.insertedId,
+          message: 'commented on your post',
+        });
+      }
+    } else {
+      await createNotification({
+        recipientId: access.post.authorId,
+        actorId: meId,
+        type: NOTIFICATION_TYPES.POST_COMMENT,
+        entityId: result.insertedId,
+        message: 'commented on your post',
+      });
+    }
     const usersCol = await getUsersCollection();
     const authorDoc = await usersCol.findOne(
       { _id: toUserObjectId(meId) },

@@ -9,6 +9,11 @@ const {
   formatUser,
   handleRouteError,
 } = require('../utils/users');
+const {
+  NOTIFICATION_TYPES,
+  createNotification,
+  notifyUsers,
+} = require('../utils/notifications');
 
 const router = express.Router();
 
@@ -483,6 +488,25 @@ router.post('/:id/join', async (req, res) => {
 
     await membersCol.insertOne(doc);
 
+    if (status === 'pending') {
+      const managers = await membersCol
+        .find({
+          groupId: String(group._id),
+          status: 'accepted',
+          role: { $in: ['owner', 'admin', 'moderator'] },
+        })
+        .toArray();
+      await notifyUsers(
+        managers.map((m) => String(m.userId)),
+        {
+          actorId: meId,
+          type: NOTIFICATION_TYPES.GROUP_JOIN_REQUEST,
+          entityId: group._id,
+          message: `requested to join ${group.name}`,
+        }
+      );
+    }
+
     return res.status(status === 'accepted' ? 201 : 202).json({
       message:
         status === 'accepted'
@@ -668,6 +692,14 @@ router.post('/:id/requests/:userId/approve', async (req, res) => {
       { $set: { status: 'accepted', role: 'member', updatedAt } }
     );
 
+    await createNotification({
+      recipientId: userId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.GROUP_REQUEST_APPROVED,
+      entityId: group._id,
+      message: `approved your request to join ${group.name}`,
+    });
+
     return res.json({
       message: 'Join request approved',
       membership: {
@@ -721,6 +753,15 @@ router.post('/:id/requests/:userId/reject', async (req, res) => {
     }
 
     await membersCol.deleteOne({ _id: pending._id });
+
+    await createNotification({
+      recipientId: userId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.GROUP_REQUEST_REJECTED,
+      entityId: group._id,
+      message: `declined your request to join ${group.name}`,
+    });
+
     return res.json({ message: 'Join request rejected' });
   } catch (err) {
     return handleRouteError(res, err);
@@ -784,6 +825,14 @@ router.patch('/:id/members/:userId/role', async (req, res) => {
     const updatedAt = new Date();
     await membersCol.updateOne({ _id: target._id }, { $set: { role, updatedAt } });
 
+    await createNotification({
+      recipientId: userId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.GROUP_ROLE_CHANGED,
+      entityId: group._id,
+      message: `changed your role in ${group.name} to ${role}`,
+    });
+
     return res.json({
       message: 'Member role updated',
       membership: {
@@ -846,6 +895,15 @@ router.delete('/:id/members/:userId', async (req, res) => {
     }
 
     await membersCol.deleteOne({ _id: target._id });
+
+    await createNotification({
+      recipientId: userId,
+      actorId: meId,
+      type: NOTIFICATION_TYPES.GROUP_MEMBER_REMOVED,
+      entityId: group._id,
+      message: `removed you from ${group.name}`,
+    });
+
     return res.json({ message: 'Member removed successfully' });
   } catch (err) {
     return handleRouteError(res, err);
