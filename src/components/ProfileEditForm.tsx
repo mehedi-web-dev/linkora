@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { CloudinaryUpload } from "@/components/CloudinaryUpload";
 import { Modal } from "@/components/ui";
 import { ApiError, profileApi } from "@/lib/api";
-import type { User } from "@/lib/auth-types";
+import type { UploadedMediaResult, User } from "@/lib/auth-types";
 
 interface ProfileEditFormProps {
   profile: User;
@@ -35,12 +35,46 @@ export function ProfileEditForm({
   const [website, setWebsite] = useState(profile.website || "");
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || "");
   const [coverUrl, setCoverUrl] = useState(profile.coverUrl || "");
+  const [avatarStatus, setAvatarStatus] = useState({
+    isUploading: false,
+    hasError: false,
+  });
+  const [coverStatus, setCoverStatus] = useState({
+    isUploading: false,
+    hasError: false,
+  });
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const handleAvatarUploaded = useCallback((result: UploadedMediaResult) => {
+    setAvatarUrl(result.url);
+    setError(null);
+  }, []);
+
+  const handleCoverUploaded = useCallback((result: UploadedMediaResult) => {
+    setCoverUrl(result.url);
+    setError(null);
+  }, []);
+
+  const handleClearAvatar = useCallback(() => setAvatarUrl(""), []);
+  const handleClearCover = useCallback(() => setCoverUrl(""), []);
+
+  const isUploadingMedia = avatarStatus.isUploading || coverStatus.isUploading;
+  const hasUploadError = avatarStatus.hasError || coverStatus.hasError;
+  const isSaveBlocked = isSaving || isUploadingMedia || hasUploadError;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+
+    if (isUploadingMedia) {
+      setError("Please wait for your photo upload to finish before saving.");
+      return;
+    }
+    if (hasUploadError) {
+      setError("Resolve or clear the failed photo upload before saving.");
+      return;
+    }
 
     if (!isValidOptionalHttpUrl(website)) {
       setError("Website must be a valid http:// or https:// URL.");
@@ -100,16 +134,18 @@ export function ProfileEditForm({
             purpose="avatar"
             label="Profile Photo"
             initialUrl={avatarUrl}
-            onUploaded={(result) => setAvatarUrl(result.url)}
-            onClear={() => setAvatarUrl("")}
+            onUploaded={handleAvatarUploaded}
+            onClear={handleClearAvatar}
+            onStatusChange={setAvatarStatus}
           />
 
           <CloudinaryUpload
             purpose="cover"
             label="Cover Photo"
             initialUrl={coverUrl}
-            onUploaded={(result) => setCoverUrl(result.url)}
-            onClear={() => setCoverUrl("")}
+            onUploaded={handleCoverUploaded}
+            onClear={handleClearCover}
+            onStatusChange={setCoverStatus}
           />
         </div>
 
@@ -226,10 +262,14 @@ export function ProfileEditForm({
           </button>
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaveBlocked}
             className="lk-btn lk-btn-primary h-10 px-6 text-xs"
           >
-            {isSaving ? "Saving..." : "Save changes"}
+            {isSaving
+              ? "Saving..."
+              : isUploadingMedia
+              ? "Uploading..."
+              : "Save changes"}
           </button>
         </div>
       </form>
