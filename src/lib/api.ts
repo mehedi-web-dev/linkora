@@ -1,4 +1,8 @@
 import type {
+  AdminAuditLogsResponse,
+  AdminDashboardStatsResponse,
+  AdminUserResponse,
+  AdminUsersResponse,
   AuthResponse,
   ChatMessage,
   CommentItem,
@@ -693,5 +697,93 @@ export const usersApi = {
       method: "DELETE",
       body: JSON.stringify(payload),
     });
+  },
+};
+
+export const adminApi = {
+  getDashboardStats() {
+    return apiFetch<AdminDashboardStatsResponse>("/api/admin/dashboard/stats", {
+      method: "GET",
+    });
+  },
+
+  getUsers(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    role?: string;
+    status?: string;
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.search) sp.set("search", params.search);
+    if (params?.role) sp.set("role", params.role);
+    if (params?.status) sp.set("status", params.status);
+    const qs = sp.toString();
+    return apiFetch<AdminUsersResponse>(`/api/admin/users${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+    });
+  },
+
+  getUserById(userId: string) {
+    return apiFetch<AdminUserResponse>(
+      `/api/admin/users/${encodeURIComponent(userId)}`,
+      { method: "GET" }
+    );
+  },
+
+  suspendUser(userId: string, reason?: string) {
+    return apiFetch<AdminUserResponse>(
+      `/api/admin/users/${encodeURIComponent(userId)}/suspend`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(reason ? { reason } : {}),
+      }
+    );
+  },
+
+  reactivateUser(userId: string) {
+    return apiFetch<AdminUserResponse>(
+      `/api/admin/users/${encodeURIComponent(userId)}/reactivate`,
+      { method: "PATCH" }
+    );
+  },
+
+  updateUserRole(userId: string, role: "user" | "admin") {
+    return apiFetch<AdminUserResponse>(
+      `/api/admin/users/${encodeURIComponent(userId)}/role`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      }
+    );
+  },
+
+  deleteUser(userId: string) {
+    return apiFetch<{ message: string; summary?: Record<string, unknown> }>(
+      `/api/admin/users/${encodeURIComponent(userId)}`,
+      { method: "DELETE" }
+    );
+  },
+
+  getAuditLogs(params?: {
+    page?: number;
+    limit?: number;
+    action?: string;
+    adminId?: string;
+    targetId?: string;
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.action) sp.set("action", params.action);
+    if (params?.adminId) sp.set("adminId", params.adminId);
+    if (params?.targetId) sp.set("targetId", params.targetId);
+    const qs = sp.toString();
+    return apiFetch<AdminAuditLogsResponse>(
+      `/api/admin/audit-logs${qs ? `?${qs}` : ""}`,
+      { method: "GET" }
+    );
   },
 };

@@ -73,3 +73,39 @@ export function GuestRoute({ children }: { children: ReactNode }) {
 
   return <>{children}</>;
 }
+
+/**
+ * Guards admin routes (/admin, /admin/users, /admin/audit-logs).
+ * Redirects unauthenticated visitors to /login and non-admin users to /dashboard.
+ */
+export function AdminRoute({ children }: { children: ReactNode }) {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const router = useRouter();
+
+  const isAdmin =
+    user?.role === "admin" || user?.role === "super_admin";
+
+  useEffect(() => {
+    if (!isLoading) {
+      if (!isAuthenticated) {
+        router.replace("/login");
+      } else if (!isAdmin) {
+        router.replace("/dashboard");
+      }
+    }
+  }, [isLoading, isAuthenticated, isAdmin, router]);
+
+  if (isLoading) {
+    return <AuthLoadingScreen label="Verifying admin permissions..." />;
+  }
+
+  if (!isAuthenticated) {
+    return <AuthLoadingScreen label="Redirecting to sign in..." />;
+  }
+
+  if (!isAdmin) {
+    return <AuthLoadingScreen label="Redirecting to dashboard..." />;
+  }
+
+  return <>{children}</>;
+}

@@ -1,7 +1,12 @@
+export type UserRole = "user" | "admin" | "super_admin";
+export type UserStatus = "active" | "suspended";
+
 export interface User {
   id: string;
   name: string;
   email: string;
+  role?: UserRole;
+  status?: UserStatus;
   bio: string;
   headline: string;
   location: string;
@@ -359,4 +364,51 @@ export interface RegisterPayload {
   name?: string;
   email: string;
   password: string;
+}
+
+export interface AdminDailyRegistrationPoint {
+  date: string;
+  count: number;
+}
+
+export interface AdminDashboardStatsResponse {
+  stats: {
+    totalUsers: number;
+    activeUsers: number;
+    suspendedUsers: number;
+    totalPosts: number;
+    totalComments: number;
+    totalGroups: number;
+    totalMessages: number;
+  };
+  growth: {
+    newUsersLast7Days: number;
+    newUsersLast30Days: number;
+    newPostsLast7Days: number;
+    dailyRegistrations: AdminDailyRegistrationPoint[];
+  };
+  recentRegistrations: User[];
+}
+
+export interface AdminUsersResponse {
+  users: User[];
+  pagination: PostPagination;
+}
+
+export interface AdminUserResponse {
+  user: User;
+}
+
+export interface AdminAuditLogItem {
+  id: string;
+  adminId: string;
+  action: string;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminAuditLogsResponse {
+  logs: AdminAuditLogItem[];
+  pagination: PostPagination;
 }
