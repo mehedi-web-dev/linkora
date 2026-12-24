@@ -9,6 +9,69 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { notificationsApi } from "@/lib/api";
 
+function NavIcon({
+  href,
+  sizeClass,
+}: {
+  href: string;
+  sizeClass: string;
+}) {
+  const props = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    className: `${sizeClass} shrink-0`,
+    "aria-hidden": true as const,
+  };
+
+  switch (href) {
+    case "/home":
+      return (
+        <svg {...props}>
+          <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+          <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        </svg>
+      );
+    case "/friends":
+      return (
+        <svg {...props}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case "/groups":
+      return (
+        <svg {...props}>
+          <path d="M18 21a8 8 0 0 0-16 0" />
+          <circle cx="10" cy="8" r="5" />
+          <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
+        </svg>
+      );
+    case "/messages":
+      return (
+        <svg {...props}>
+          <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+        </svg>
+      );
+    case "/dashboard":
+      return (
+        <svg {...props}>
+          <rect width="7" height="9" x="3" y="3" rx="1" />
+          <rect width="7" height="5" x="14" y="3" rx="1" />
+          <rect width="7" height="9" x="14" y="12" rx="1" />
+          <rect width="7" height="5" x="3" y="16" rx="1" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
 export function Navbar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
@@ -82,77 +145,18 @@ export function Navbar() {
     }
   }
 
-  const iconProps = {
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    className: "h-[18px] w-[18px] shrink-0",
-    "aria-hidden": true as const,
-  };
-
   const desktopNavItems = [
-    {
-      href: "/home",
-      label: "Home",
-      icon: (
-        <svg {...iconProps}>
-          <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-          <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        </svg>
-      ),
-    },
-    {
-      href: "/friends",
-      label: "Friends",
-      icon: (
-        <svg {...iconProps}>
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-      ),
-    },
-    {
-      href: "/groups",
-      label: "Groups",
-      icon: (
-        <svg {...iconProps}>
-          <path d="M18 21a8 8 0 0 0-16 0" />
-          <circle cx="10" cy="8" r="5" />
-          <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
-        </svg>
-      ),
-    },
-    {
-      href: "/messages",
-      label: "Messages",
-      icon: (
-        <svg {...iconProps}>
-          <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-        </svg>
-      ),
-    },
-    {
-      href: "/dashboard",
-      label: "Dashboard",
-      icon: (
-        <svg {...iconProps}>
-          <rect width="7" height="9" x="3" y="3" rx="1" />
-          <rect width="7" height="5" x="14" y="3" rx="1" />
-          <rect width="7" height="9" x="14" y="12" rx="1" />
-          <rect width="7" height="5" x="3" y="16" rx="1" />
-        </svg>
-      ),
-    },
+    { href: "/home", label: "Home" },
+    { href: "/friends", label: "Friends" },
+    { href: "/groups", label: "Groups" },
+    { href: "/messages", label: "Messages" },
+    { href: "/dashboard", label: "Dashboard" },
   ];
 
-  const mobileNavItems = [
+  const mobileDrawerItems = [
     ...desktopNavItems,
-    { href: "/profile", label: "Profile", icon: null },
+    { href: "/profile", label: "Profile" },
+    { href: "/settings", label: "Settings" },
   ];
 
   function isRouteActive(href: string) {
@@ -198,7 +202,7 @@ export function Navbar() {
                       : "text-muted hover:bg-surface-muted hover:text-foreground"
                   }`}
                 >
-                  {item.icon}
+                  <NavIcon href={item.href} sizeClass="h-[18px] w-[18px]" />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -344,6 +348,38 @@ export function Navbar() {
         </div>
       </div>
 
+      {/* Facebook-style Mobile Icon Navigation Bar */}
+      <nav
+        aria-label="Mobile primary navigation"
+        className="grid grid-cols-5 border-t border-border bg-surface/95 md:hidden"
+      >
+        {desktopNavItems.map((item) => {
+          const isActive = isRouteActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-label={item.label}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`relative flex min-h-[44px] w-full items-center justify-center transition-colors active:bg-surface-muted ${
+                isActive
+                  ? "text-foreground"
+                  : "text-muted hover:bg-surface-muted/60 hover:text-foreground"
+              }`}
+            >
+              <NavIcon href={item.href} sizeClass="h-[22px] w-[22px]" />
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent"
+                />
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+
       {/* Mobile Drawer */}
       {isMobileMenuOpen && (
         <nav
@@ -352,7 +388,7 @@ export function Navbar() {
           className="border-t border-border bg-surface px-4 py-4 md:hidden"
         >
           <div className="flex flex-col gap-1">
-            {mobileNavItems.map((item) => {
+            {mobileDrawerItems.map((item) => {
               const isActive = isRouteActive(item.href);
               return (
                 <Link
@@ -365,7 +401,7 @@ export function Navbar() {
                       : "text-foreground hover:bg-surface-muted"
                   }`}
                 >
-                  {item.icon}
+                  <NavIcon href={item.href} sizeClass="h-[18px] w-[18px]" />
                   <span>{item.label}</span>
                 </Link>
               );
