@@ -90,7 +90,7 @@ router.post('/login', async (req, res) => {
     const users = await getUsersCollection();
     const user = await users.findOne({ email: normalizedEmail });
 
-    if (!user) {
+    if (!user || typeof user.passwordHash !== 'string') {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
@@ -122,6 +122,10 @@ router.post('/refresh', async (req, res) => {
     try {
       payload = verifyRefreshToken(token);
     } catch {
+      return res.status(401).json({ error: 'Invalid or expired refresh token' });
+    }
+
+    if (!payload || !payload.sub) {
       return res.status(401).json({ error: 'Invalid or expired refresh token' });
     }
 

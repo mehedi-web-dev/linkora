@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const { Readable, PassThrough } = require('node:stream');
 const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const mongo = require('../db/mongo');
 const { app } = require('../index');
-const { getRefreshCookieOptions } = require('../utils/jwt');
+const { getRefreshCookieOptions, parseCookies } = require('../utils/jwt');
 
 function invokeApp(expressApp, method, url, { body, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
@@ -250,5 +251,94 @@ describe('JWT Auth API', () => {
     assert.equal(opts.httpOnly, true);
     assert.equal(opts.secure, true);
     assert.equal(opts.sameSite, 'strict');
+  });
+
+  it('returns 401 instead of 500 for missing/malformed refresh cookies and missing passwordHash', async () => {
+    const missingCookie = await invokeApp(app, 'POST', '/api/auth/refresh');
+    assert.equal(missingCookie.status, 401);
+
+    const malformedCookie = await invokeApp(app, 'POST', '/api/auth/refresh', {
+      headers: { Cookie: 'refreshToken=%E0%A4%A' },
+    });
+    assert.equal(malformedCookie.status, 401);
+
+    // User record without passwordHash should return 401, not throw 500
+    await usersCollection.insertOne({
+      name: 'Legacy',
+      email: 'legacy@example.com',
+      createdAt: new Date(),
+    });
+    const legacyLogin = await invokeApp(app, 'POST', '/api/auth/login', {
+      body: { email: 'legacy@example.com', password: 'password123' },
+    });
+    assert.equal(legacyLogin.status, 401);
+  });
+
+  it('rejects refresh tokens missing subject and expired access/refresh tokens with 401', async () => {
+    const tokenWithoutSub = jwt.sign(
+      { email: 'nosub@example.com' },
+      process.env.JWT_REFRESH_SECRET,
+      { expiresIn: '7d' }
+    );
+    const noSubRes = await invokeApp(app, 'POST', '/api/auth/refresh', {
+      headers: { Cookie: `refreshToken=${tokenWithoutSub}` },
+    });
+    assert.equal(noSubRes.status, 401);
+
+    const expiredRefresh = jwt.sign(
+      { sub: new ObjectId().toString(), email: 'exp@example.com' },
+      process.env.JWT_REFRESH_SECRET,
+      { expiresIn: -10 }
+    );
+    const expRefreshRes = await invokeApp(app, 'POST', '/api/auth/refresh', {
+      headers: { Cookie: `refreshToken=${expiredRefresh}` },
+    });
+    assert.equal(expRefreshRes.status, 401);
+
+    const expiredAccess = jwt.sign(
+      { sub: new ObjectId().toString(), email: 'exp@example.com' },
+      process.env.JWT_ACCESS_SECRET,
+      { expiresIn: -10 }
+    );
+    const expAccessRes = await invokeApp(app, 'GET', '/api/auth/me', {
+      headers: { Authorization: `Bearer ${expiredAccess}` },
+    });
+    assert.equal(expAccessRes.status, 401);
+  });
+
+  it('parses cookies safely, clears session on logout, and handles concurrent refresh requests', async () => {
+    const parsed = parseCookies('a=1; b=hello%20world; bad=%E0%A4%A');
+    assert.equal(parsed.a, '1');
+    assert.equal(parsed.b, 'hello world');
+    assert.equal(parsed.bad, '%E0%A4%A');
+
+    const reg = await invokeApp(app, 'POST', '/api/auth/register', {
+      body: { name: 'Eve', email: 'eve@example.com', password: 'password123' },
+    });
+    const rawCookie = Array.isArray(reg.headers['set-cookie'])
+      ? reg.headers['set-cookie'][0]
+      : reg.headers['set-cookie'];
+    const cookiePair = rawCookie.split(';')[0];
+
+    const [r1, r2] = await Promise.all([
+      invokeApp(app, 'POST', '/api/auth/refresh', { headers: { Cookie: cookiePair } }),
+      invokeApp(app, 'POST', '/api/auth/refresh', { headers: { Cookie: cookiePair } }),
+    ]);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(typeof r1.body.accessToken, 'string');
+    assert.equal(typeof r2.body.accessToken, 'string');
+
+    const logoutRes = await invokeApp(app, 'POST', '/api/auth/logout', {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(logoutRes.status, 200);
+    const clearCookie = Array.isArray(logoutRes.headers['set-cookie'])
+      ? logoutRes.headers['set-cookie'][0]
+      : logoutRes.headers['set-cookie'];
+    assert.match(clearCookie, /refreshToken=;/);
+
+    const postLogoutRefresh = await invokeApp(app, 'POST', '/api/auth/refresh');
+    assert.equal(postLogoutRefresh.status, 401);
   });
 });

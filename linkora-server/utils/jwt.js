@@ -108,7 +108,13 @@ function parseCookies(cookieHeader) {
       return acc;
     }
     const key = part.slice(0, eqIndex).trim();
-    const val = decodeURIComponent(part.slice(eqIndex + 1).trim());
+    const rawVal = part.slice(eqIndex + 1).trim();
+    let val = rawVal;
+    try {
+      val = decodeURIComponent(rawVal);
+    } catch {
+      val = rawVal;
+    }
     if (key) {
       acc[key] = val;
     }

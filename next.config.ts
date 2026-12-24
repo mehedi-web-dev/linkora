@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const backendUrl = (process.env.API_URL || "http://127.0.0.1:3000").replace(
+const backendUrl = (process.env.API_URL || "http://127.0.0.1:4000").replace(
   /\/$/,
   ""
 );
