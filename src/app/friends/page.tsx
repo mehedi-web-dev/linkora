@@ -1,10 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { ProtectedRoute } from "@/components/RouteGuards";
 import { UserAvatar } from "@/components/UserAvatar";
+import { Badge, Button, Card, Input } from "@/components/ui";
 import { ApiError, friendsApi } from "@/lib/api";
 import type {
   FriendConnection,
@@ -14,34 +22,127 @@ import type {
   UserSearchResult,
 } from "@/lib/auth-types";
 
-function UserSummaryRow({
+type FriendsTab = "all" | "requests" | "sent" | "discover";
+
+function formatShortDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function FriendCard({
   user,
   subtitle,
+  meta,
+  badge,
   actions,
 }: {
   user: User;
   subtitle?: string;
-  actions: React.ReactNode;
+  meta?: string;
+  badge?: ReactNode;
+  actions: ReactNode;
 }) {
   const displayName = user.name || user.email.split("@")[0];
+  const secondaryText = subtitle || user.headline || user.email;
+
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-black/[.06] bg-zinc-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/[.08] dark:bg-zinc-900/50">
-      <div className="flex min-w-0 items-center gap-3.5">
-        <UserAvatar user={user} />
-        <div className="min-w-0">
+    <Card className="flex flex-col justify-between gap-4 p-4 transition-shadow hover:shadow-md sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3.5">
           <Link
             href={`/profile/${user.id}`}
-            className="block truncate text-sm font-semibold text-zinc-950 underline-offset-4 hover:underline dark:text-zinc-50"
+            className="shrink-0 rounded-full transition-opacity hover:opacity-90"
+            aria-label={`View ${displayName}'s profile`}
           >
-            {displayName}
+            <UserAvatar user={user} />
           </Link>
-          <p className="truncate text-xs text-zinc-600 dark:text-zinc-400">
-            {subtitle || user.headline || user.email}
-          </p>
+          <div className="min-w-0">
+            <Link
+              href={`/profile/${user.id}`}
+              className="block truncate text-sm font-semibold text-foreground underline-offset-4 hover:underline"
+            >
+              {displayName}
+            </Link>
+            <p className="mt-0.5 truncate text-xs text-muted">{secondaryText}</p>
+            {meta && (
+              <p className="mt-1 truncate text-[11px] text-muted/80">{meta}</p>
+            )}
+          </div>
         </div>
+        {badge && <div className="shrink-0">{badge}</div>}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        {actions}
+      </div>
+    </Card>
+  );
+}
+
+function FriendsSkeletonGrid() {
+  return (
+    <div
+      className="grid gap-4 sm:grid-cols-2"
+      aria-label="Loading connections"
+      aria-busy="true"
+    >
+      {[0, 1, 2, 3].map((idx) => (
+        <Card key={idx} className="flex flex-col gap-4 p-5">
+          <div className="flex items-center gap-3.5">
+            <div className="h-12 w-12 shrink-0 animate-pulse rounded-full bg-surface-muted" />
+            <div className="flex-1 space-y-2">
+              <div className="h-4 w-32 animate-pulse rounded bg-surface-muted" />
+              <div className="h-3 w-48 animate-pulse rounded bg-surface-muted" />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-border pt-3">
+            <div className="h-8 w-20 animate-pulse rounded-full bg-surface-muted" />
+            <div className="h-8 w-20 animate-pulse rounded-full bg-surface-muted" />
+          </div>
+        </Card>
+      ))}
     </div>
+  );
+}
+
+function EmptyStateCard({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <Card className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-muted text-muted">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          className="h-5 w-5"
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"
+          />
+        </svg>
+      </div>
+      <h3 className="mt-4 text-sm font-semibold text-foreground">{title}</h3>
+      <p className="mt-1 max-w-sm text-xs text-muted">{description}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </Card>
   );
 }
 
@@ -50,6 +151,9 @@ function FriendsContent() {
   const [incoming, setIncoming] = useState<FriendRequestItem[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequestItem[]>([]);
   const [suggestions, setSuggestions] = useState<FriendSuggestion[]>([]);
+
+  const [activeTab, setActiveTab] = useState<FriendsTab>("all");
+  const [filterText, setFilterText] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserSearchResult[] | null>(
@@ -137,6 +241,11 @@ function FriendsContent() {
     await runSearch(searchQuery);
   }
 
+  function clearSearch() {
+    setSearchQuery("");
+    setSearchResults(null);
+  }
+
   async function executeAction(
     actionKey: string,
     action: () => Promise<void>,
@@ -159,53 +268,123 @@ function FriendsContent() {
     }
   }
 
-  const primaryBtn =
-    "flex h-9 items-center justify-center rounded-full bg-foreground px-4 text-xs font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]";
-  const secondaryBtn =
-    "flex h-9 items-center justify-center rounded-full border border-black/[.08] px-4 text-xs font-medium text-zinc-900 transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.145] dark:text-zinc-100 dark:hover:bg-[#1a1a1a]";
+  const normalizedFilter = filterText.trim().toLowerCase();
+
+  const filteredFriends = useMemo(() => {
+    if (!normalizedFilter) return friends;
+    return friends.filter(({ user }) => {
+      const haystack = `${user.name} ${user.email} ${user.headline}`.toLowerCase();
+      return haystack.includes(normalizedFilter);
+    });
+  }, [friends, normalizedFilter]);
+
+  const filteredIncoming = useMemo(() => {
+    if (!normalizedFilter) return incoming;
+    return incoming.filter(({ user }) => {
+      const haystack = `${user.name} ${user.email} ${user.headline}`.toLowerCase();
+      return haystack.includes(normalizedFilter);
+    });
+  }, [incoming, normalizedFilter]);
+
+  const filteredOutgoing = useMemo(() => {
+    if (!normalizedFilter) return outgoing;
+    return outgoing.filter(({ user }) => {
+      const haystack = `${user.name} ${user.email} ${user.headline}`.toLowerCase();
+      return haystack.includes(normalizedFilter);
+    });
+  }, [outgoing, normalizedFilter]);
+
+  const filteredSuggestions = useMemo(() => {
+    if (!normalizedFilter) return suggestions;
+    return suggestions.filter(({ user }) => {
+      const haystack = `${user.name} ${user.email} ${user.headline}`.toLowerCase();
+      return haystack.includes(normalizedFilter);
+    });
+  }, [suggestions, normalizedFilter]);
+
+  const tabs: { id: FriendsTab; label: string; count: number }[] = [
+    { id: "all", label: "All Friends", count: friends.length },
+    { id: "requests", label: "Friend Requests", count: incoming.length },
+    { id: "sent", label: "Sent Requests", count: outgoing.length },
+    { id: "discover", label: "Discover People", count: suggestions.length },
+  ];
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 font-sans dark:bg-black">
+    <div className="flex flex-1 flex-col bg-background font-sans">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-10">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Friends & Connections
-          </h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Find people on Linkora, manage friend requests, and grow your network.
-          </p>
-        </div>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+        {/* Page Header */}
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Friends &amp; Connections
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              Manage your connections, respond to requests, and discover people on Linkora.
+            </p>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="neutral">{friends.length} Friends</Badge>
+            <Badge tone={incoming.length > 0 ? "success" : "neutral"}>
+              {incoming.length} Incoming
+            </Badge>
+            <Badge tone="neutral">{outgoing.length} Sent</Badge>
+          </div>
+        </header>
+
+        {/* Feedback Banners */}
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+            className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
           >
-            {error}
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Dismiss error"
+              className="text-xs font-medium underline-offset-2 hover:underline"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
         {statusMessage && (
           <div
             role="status"
-            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
           >
-            {statusMessage}
+            <span>{statusMessage}</span>
+            <button
+              type="button"
+              onClick={() => setStatusMessage(null)}
+              aria-label="Dismiss status message"
+              className="text-xs font-medium underline-offset-2 hover:underline"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
-        {/* User Search */}
-        <section className="rounded-2xl border border-black/[.08] bg-white p-6 shadow-sm dark:border-white/[.145] dark:bg-zinc-950">
-          <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-            Find People
-          </h2>
+        {/* Global People Search */}
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-sm font-semibold text-foreground">
+              Search People
+            </h2>
+            <p className="text-xs text-muted">
+              Find Linkora members by name, email, or headline
+            </p>
+          </div>
+
           <form
             onSubmit={handleSearchSubmit}
-            className="mt-3 flex flex-col gap-3 sm:flex-row"
+            className="mt-3 flex flex-col gap-2.5 sm:flex-row"
           >
-            <input
+            <Input
               type="search"
               value={searchQuery}
               onChange={(e) => {
@@ -215,314 +394,512 @@ function FriendsContent() {
                 }
               }}
               placeholder="Search by name, email, or headline..."
-              className="h-11 flex-1 rounded-xl border border-black/[.12] bg-white px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 dark:border-white/[.16] dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
+              aria-label="Search people on Linkora"
+              className="flex-1"
             />
-            <button
-              type="submit"
-              disabled={isSearching || !searchQuery.trim()}
-              className="flex h-11 items-center justify-center rounded-full bg-foreground px-6 text-sm font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
-            >
-              {isSearching ? "Searching..." : "Search"}
-            </button>
+            <div className="flex items-center gap-2">
+              {searchResults !== null && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={clearSearch}
+                  className="flex-1 sm:flex-none"
+                >
+                  Clear
+                </Button>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={isSearching || !searchQuery.trim()}
+                className="flex-1 sm:flex-none"
+              >
+                {isSearching ? "Searching..." : "Search"}
+              </Button>
+            </div>
           </form>
 
           {searchResults !== null && (
-            <div className="mt-4 flex flex-col gap-3">
+            <div className="mt-5 border-t border-border pt-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  Search Results ({searchResults.length})
+                </h3>
+              </div>
+
               {searchResults.length === 0 ? (
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                <p className="rounded-xl bg-surface-muted/60 px-4 py-6 text-center text-sm text-muted">
                   No users matched &ldquo;{searchQuery}&rdquo;.
                 </p>
               ) : (
-                searchResults.map(({ user, relationshipStatus, requestId }) => (
-                  <UserSummaryRow
-                    key={user.id}
-                    user={user}
-                    actions={
-                      relationshipStatus === "none" ? (
-                        <button
-                          type="button"
-                          disabled={pendingActionId === `add-${user.id}`}
-                          onClick={() =>
-                            executeAction(
-                              `add-${user.id}`,
-                              async () => {
-                                await friendsApi.sendRequest(user.id);
-                              },
-                              "Friend request sent."
-                            )
-                          }
-                          className={primaryBtn}
-                        >
-                          Add friend
-                        </button>
-                      ) : relationshipStatus === "outgoing_pending" &&
-                        requestId ? (
-                        <button
-                          type="button"
-                          disabled={pendingActionId === `cancel-${requestId}`}
-                          onClick={() =>
-                            executeAction(
-                              `cancel-${requestId}`,
-                              async () => {
-                                await friendsApi.cancelRequest(requestId);
-                              },
-                              "Friend request cancelled."
-                            )
-                          }
-                          className={secondaryBtn}
-                        >
-                          Cancel request
-                        </button>
-                      ) : relationshipStatus === "incoming_pending" &&
-                        requestId ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={pendingActionId === `accept-${requestId}`}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {searchResults.map(({ user, relationshipStatus, requestId }) => (
+                    <FriendCard
+                      key={user.id}
+                      user={user}
+                      badge={
+                        relationshipStatus === "friends" ? (
+                          <Badge tone="success">Friends</Badge>
+                        ) : relationshipStatus === "outgoing_pending" ? (
+                          <Badge tone="warning">Sent</Badge>
+                        ) : relationshipStatus === "incoming_pending" ? (
+                          <Badge tone="warning">Incoming</Badge>
+                        ) : undefined
+                      }
+                      actions={
+                        relationshipStatus === "none" ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={pendingActionId === `add-${user.id}`}
                             onClick={() =>
                               executeAction(
-                                `accept-${requestId}`,
+                                `add-${user.id}`,
                                 async () => {
-                                  await friendsApi.acceptRequest(requestId);
+                                  await friendsApi.sendRequest(user.id);
                                 },
-                                "Friend request accepted."
+                                "Friend request sent."
                               )
                             }
-                            className={primaryBtn}
                           >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pendingActionId === `reject-${requestId}`}
+                            {pendingActionId === `add-${user.id}`
+                              ? "Sending..."
+                              : "Add Friend"}
+                          </Button>
+                        ) : relationshipStatus === "outgoing_pending" &&
+                          requestId ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pendingActionId === `cancel-${requestId}`}
                             onClick={() =>
                               executeAction(
-                                `reject-${requestId}`,
+                                `cancel-${requestId}`,
                                 async () => {
-                                  await friendsApi.rejectRequest(requestId);
+                                  await friendsApi.cancelRequest(requestId);
                                 },
-                                "Friend request rejected."
+                                "Friend request cancelled."
                               )
                             }
-                            className={secondaryBtn}
                           >
-                            Reject
-                          </button>
-                        </>
-                      ) : (
-                        <span className="rounded-full border border-black/[.08] px-3 py-1 text-xs font-medium text-zinc-600 dark:border-white/[.145] dark:text-zinc-300">
-                          Friends
-                        </span>
-                      )
-                    }
-                  />
-                ))
+                            {pendingActionId === `cancel-${requestId}`
+                              ? "Cancelling..."
+                              : "Cancel Request"}
+                          </Button>
+                        ) : relationshipStatus === "incoming_pending" &&
+                          requestId ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              disabled={pendingActionId === `accept-${requestId}`}
+                              onClick={() =>
+                                executeAction(
+                                  `accept-${requestId}`,
+                                  async () => {
+                                    await friendsApi.acceptRequest(requestId);
+                                  },
+                                  "Friend request accepted."
+                                )
+                              }
+                            >
+                              Accept
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={pendingActionId === `reject-${requestId}`}
+                              onClick={() =>
+                                executeAction(
+                                  `reject-${requestId}`,
+                                  async () => {
+                                    await friendsApi.rejectRequest(requestId);
+                                  },
+                                  "Friend request rejected."
+                                )
+                              }
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        ) : (
+                          <Link
+                            href={`/profile/${user.id}`}
+                            className="lk-btn lk-btn-secondary h-8 px-3.5 text-xs"
+                          >
+                            View Profile
+                          </Link>
+                        )
+                      }
+                    />
+                  ))}
+                </div>
               )}
             </div>
           )}
-        </section>
+        </Card>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center rounded-2xl border border-black/[.08] bg-white py-16 dark:border-white/[.145] dark:bg-zinc-950">
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Loading connections...
-            </p>
+        {/* Tabs & Local Filter Bar */}
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              role="tablist"
+              aria-label="Friends sections"
+              className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5"
+            >
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${tab.id}`}
+                    aria-selected={isActive}
+                    aria-controls={`panel-${tab.id}`}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
+                      isActive
+                        ? "bg-accent text-accent-foreground shadow-sm"
+                        : "text-muted hover:bg-surface-muted hover:text-foreground"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
+                        isActive
+                          ? "bg-accent-foreground/15 text-accent-foreground"
+                          : "bg-surface-muted text-muted"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="w-full sm:w-64">
+              <Input
+                type="search"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="Filter current list..."
+                aria-label="Filter current list"
+                className="h-9 text-xs"
+              />
+            </div>
           </div>
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Pending Requests */}
-            <section className="flex flex-col gap-4 rounded-2xl border border-black/[.08] bg-white p-6 shadow-sm dark:border-white/[.145] dark:bg-zinc-950">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-                  Pending Requests
-                </h2>
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  {incoming.length + outgoing.length}
-                </span>
-              </div>
 
-              {incoming.length === 0 && outgoing.length === 0 ? (
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  No pending friend requests.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {incoming.map((req) => (
-                    <UserSummaryRow
-                      key={req.requestId}
-                      user={req.user}
-                      subtitle="Sent you a friend request"
-                      actions={
-                        <>
-                          <button
-                            type="button"
-                            disabled={
-                              pendingActionId === `accept-${req.requestId}`
-                            }
-                            onClick={() =>
-                              executeAction(
-                                `accept-${req.requestId}`,
-                                async () => {
-                                  await friendsApi.acceptRequest(req.requestId);
-                                },
-                                "Friend request accepted."
-                              )
-                            }
-                            className={primaryBtn}
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            disabled={
-                              pendingActionId === `reject-${req.requestId}`
-                            }
-                            onClick={() =>
-                              executeAction(
-                                `reject-${req.requestId}`,
-                                async () => {
-                                  await friendsApi.rejectRequest(req.requestId);
-                                },
-                                "Friend request rejected."
-                              )
-                            }
-                            className={secondaryBtn}
-                          >
-                            Reject
-                          </button>
-                        </>
-                      }
-                    />
-                  ))}
-
-                  {outgoing.map((req) => (
-                    <UserSummaryRow
-                      key={req.requestId}
-                      user={req.user}
-                      subtitle="Request sent"
-                      actions={
-                        <button
-                          type="button"
-                          disabled={
-                            pendingActionId === `cancel-${req.requestId}`
-                          }
-                          onClick={() =>
-                            executeAction(
-                              `cancel-${req.requestId}`,
-                              async () => {
-                                await friendsApi.cancelRequest(req.requestId);
-                              },
-                              "Friend request cancelled."
-                            )
-                          }
-                          className={secondaryBtn}
-                        >
-                          Cancel
-                        </button>
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Friends List */}
-            <section className="flex flex-col gap-4 rounded-2xl border border-black/[.08] bg-white p-6 shadow-sm dark:border-white/[.145] dark:bg-zinc-950">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-                  Your Friends
-                </h2>
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  {friends.length}
-                </span>
-              </div>
-
-              {friends.length === 0 ? (
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  You haven&apos;t connected with anyone yet.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {friends.map((conn) => (
-                    <UserSummaryRow
-                      key={conn.friendshipId}
-                      user={conn.user}
-                      actions={
-                        <button
-                          type="button"
-                          disabled={
-                            pendingActionId === `unfriend-${conn.user.id}`
-                          }
-                          onClick={() =>
-                            executeAction(
-                              `unfriend-${conn.user.id}`,
-                              async () => {
-                                await friendsApi.unfriend(conn.user.id);
-                              },
-                              "Unfriended successfully."
-                            )
-                          }
-                          className={secondaryBtn}
-                        >
-                          Unfriend
-                        </button>
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {/* People You May Know */}
-        {!isLoading && (
-          <section className="flex flex-col gap-4 rounded-2xl border border-black/[.08] bg-white p-6 shadow-sm dark:border-white/[.145] dark:bg-zinc-950">
-            <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-              People You May Know
-            </h2>
-
-            {suggestions.length === 0 ? (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                No new suggestions right now.
-              </p>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {suggestions.map(({ user, mutualFriendsCount }) => (
-                  <UserSummaryRow
-                    key={user.id}
-                    user={user}
-                    subtitle={
-                      mutualFriendsCount > 0
-                        ? `${mutualFriendsCount} mutual ${
-                            mutualFriendsCount === 1 ? "friend" : "friends"
-                          }`
-                        : user.headline || user.email
-                    }
-                    actions={
-                      <button
-                        type="button"
-                        disabled={pendingActionId === `add-${user.id}`}
-                        onClick={() =>
-                          executeAction(
-                            `add-${user.id}`,
-                            async () => {
-                              await friendsApi.sendRequest(user.id);
-                            },
-                            "Friend request sent."
-                          )
-                        }
-                        className={primaryBtn}
+          {isLoading ? (
+            <FriendsSkeletonGrid />
+          ) : (
+            <div
+              role="tabpanel"
+              id={`panel-${activeTab}`}
+              aria-labelledby={`tab-${activeTab}`}
+            >
+              {activeTab === "all" &&
+                (friends.length === 0 ? (
+                  <EmptyStateCard
+                    title="No friends yet"
+                    description="Start building your network by discovering people or searching for someone you know."
+                    action={
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setActiveTab("discover")}
                       >
-                        Add friend
-                      </button>
+                        Discover People
+                      </Button>
                     }
                   />
+                ) : filteredFriends.length === 0 ? (
+                  <EmptyStateCard
+                    title="No matching friends"
+                    description={`No friends matched "${filterText}".`}
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setFilterText("")}
+                      >
+                        Clear Filter
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {filteredFriends.map((conn) => (
+                      <FriendCard
+                        key={conn.friendshipId}
+                        user={conn.user}
+                        meta={
+                          conn.connectedAt
+                            ? `Connected ${formatShortDate(conn.connectedAt)}`
+                            : undefined
+                        }
+                        actions={
+                          <>
+                            <Link
+                              href={`/profile/${conn.user.id}`}
+                              className="lk-btn lk-btn-secondary h-8 px-3.5 text-xs"
+                            >
+                              View Profile
+                            </Link>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              disabled={
+                                pendingActionId === `unfriend-${conn.user.id}`
+                              }
+                              onClick={() =>
+                                executeAction(
+                                  `unfriend-${conn.user.id}`,
+                                  async () => {
+                                    await friendsApi.unfriend(conn.user.id);
+                                  },
+                                  "Removed from friends."
+                                )
+                              }
+                            >
+                              {pendingActionId === `unfriend-${conn.user.id}`
+                                ? "Removing..."
+                                : "Remove Friend"}
+                            </Button>
+                          </>
+                        }
+                      />
+                    ))}
+                  </div>
                 ))}
-              </div>
-            )}
-          </section>
-        )}
+
+              {activeTab === "requests" &&
+                (incoming.length === 0 ? (
+                  <EmptyStateCard
+                    title="No incoming friend requests"
+                    description="When someone sends you a friend request, it will appear here."
+                  />
+                ) : filteredIncoming.length === 0 ? (
+                  <EmptyStateCard
+                    title="No matching requests"
+                    description={`No incoming requests matched "${filterText}".`}
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setFilterText("")}
+                      >
+                        Clear Filter
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {filteredIncoming.map((req) => (
+                      <FriendCard
+                        key={req.requestId}
+                        user={req.user}
+                        meta={
+                          req.createdAt
+                            ? `Requested ${formatShortDate(req.createdAt)}`
+                            : undefined
+                        }
+                        badge={<Badge tone="success">Incoming</Badge>}
+                        actions={
+                          <>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={
+                                pendingActionId === `reject-${req.requestId}`
+                              }
+                              onClick={() =>
+                                executeAction(
+                                  `reject-${req.requestId}`,
+                                  async () => {
+                                    await friendsApi.rejectRequest(req.requestId);
+                                  },
+                                  "Friend request rejected."
+                                )
+                              }
+                            >
+                              {pendingActionId === `reject-${req.requestId}`
+                                ? "Rejecting..."
+                                : "Reject"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              disabled={
+                                pendingActionId === `accept-${req.requestId}`
+                              }
+                              onClick={() =>
+                                executeAction(
+                                  `accept-${req.requestId}`,
+                                  async () => {
+                                    await friendsApi.acceptRequest(req.requestId);
+                                  },
+                                  "Friend request accepted."
+                                )
+                              }
+                            >
+                              {pendingActionId === `accept-${req.requestId}`
+                                ? "Accepting..."
+                                : "Accept"}
+                            </Button>
+                          </>
+                        }
+                      />
+                    ))}
+                  </div>
+                ))}
+
+              {activeTab === "sent" &&
+                (outgoing.length === 0 ? (
+                  <EmptyStateCard
+                    title="No sent requests"
+                    description="Friend requests you send to other members will show up here until accepted."
+                    action={
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setActiveTab("discover")}
+                      >
+                        Discover People
+                      </Button>
+                    }
+                  />
+                ) : filteredOutgoing.length === 0 ? (
+                  <EmptyStateCard
+                    title="No matching sent requests"
+                    description={`No sent requests matched "${filterText}".`}
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setFilterText("")}
+                      >
+                        Clear Filter
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {filteredOutgoing.map((req) => (
+                      <FriendCard
+                        key={req.requestId}
+                        user={req.user}
+                        meta={
+                          req.createdAt
+                            ? `Sent ${formatShortDate(req.createdAt)}`
+                            : undefined
+                        }
+                        badge={<Badge tone="warning">Pending</Badge>}
+                        actions={
+                          <>
+                            <Link
+                              href={`/profile/${req.user.id}`}
+                              className="lk-btn lk-btn-secondary h-8 px-3.5 text-xs"
+                            >
+                              View Profile
+                            </Link>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={
+                                pendingActionId === `cancel-${req.requestId}`
+                              }
+                              onClick={() =>
+                                executeAction(
+                                  `cancel-${req.requestId}`,
+                                  async () => {
+                                    await friendsApi.cancelRequest(req.requestId);
+                                  },
+                                  "Friend request cancelled."
+                                )
+                              }
+                            >
+                              {pendingActionId === `cancel-${req.requestId}`
+                                ? "Cancelling..."
+                                : "Cancel Request"}
+                            </Button>
+                          </>
+                        }
+                      />
+                    ))}
+                  </div>
+                ))}
+
+              {activeTab === "discover" &&
+                (suggestions.length === 0 ? (
+                  <EmptyStateCard
+                    title="No new suggestions right now"
+                    description="Try using the search bar above to find someone specific on Linkora."
+                  />
+                ) : filteredSuggestions.length === 0 ? (
+                  <EmptyStateCard
+                    title="No matching suggestions"
+                    description={`No suggestions matched "${filterText}".`}
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setFilterText("")}
+                      >
+                        Clear Filter
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {filteredSuggestions.map(({ user, mutualFriendsCount }) => (
+                      <FriendCard
+                        key={user.id}
+                        user={user}
+                        meta={
+                          mutualFriendsCount > 0
+                            ? `${mutualFriendsCount} mutual ${
+                                mutualFriendsCount === 1 ? "friend" : "friends"
+                              }`
+                            : undefined
+                        }
+                        actions={
+                          <>
+                            <Link
+                              href={`/profile/${user.id}`}
+                              className="lk-btn lk-btn-secondary h-8 px-3.5 text-xs"
+                            >
+                              View Profile
+                            </Link>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              disabled={pendingActionId === `add-${user.id}`}
+                              onClick={() =>
+                                executeAction(
+                                  `add-${user.id}`,
+                                  async () => {
+                                    await friendsApi.sendRequest(user.id);
+                                  },
+                                  "Friend request sent."
+                                )
+                              }
+                            >
+                              {pendingActionId === `add-${user.id}`
+                                ? "Sending..."
+                                : "Add Friend"}
+                            </Button>
+                          </>
+                        }
+                      />
+                    ))}
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
       </main>
     </div>
   );
