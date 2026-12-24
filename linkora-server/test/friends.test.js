@@ -128,6 +128,19 @@ function createInMemoryCollection() {
         return { ...doc };
       });
       const cursor = {
+        sort(sortSpec = {}) {
+          const entries = Object.entries(sortSpec);
+          results.sort((a, b) => {
+            for (const [field, dir] of entries) {
+              const av = a[field] instanceof Date ? a[field].getTime() : a[field] ?? 0;
+              const bv = b[field] instanceof Date ? b[field].getTime() : b[field] ?? 0;
+              if (av < bv) return dir < 0 ? 1 : -1;
+              if (av > bv) return dir < 0 ? -1 : 1;
+            }
+            return 0;
+          });
+          return cursor;
+        },
         limit(n) {
           results = results.slice(0, n);
           return cursor;
@@ -398,5 +411,76 @@ describe('Friends & Social Connections API', () => {
     assert.equal(suggRes.body.suggestions.length, 1);
     assert.equal(suggRes.body.suggestions[0].user.id, cara.user.id);
     assert.equal(suggRes.body.suggestions[0].mutualFriendsCount, 1);
+  });
+
+  it('suggests newly registered users prioritized by recency, paginates, hides email, and excludes self/friends/pending', async () => {
+    const existing = await registerUser('Existing User', 'existing@example.com');
+    const u1 = await registerUser('Older User', 'older@example.com');
+    // Ensure distinct timestamps so recency order is deterministic
+    usersCollection.docs[1].createdAt = new Date(Date.now() - 60_000);
+    const u2 = await registerUser('Mid User', 'mid@example.com');
+    usersCollection.docs[2].createdAt = new Date(Date.now() - 30_000);
+    const newest = await registerUser('Brand New User', 'newbie@example.com');
+
+    // Page 1 (limit=2) for existing user should list newest first, without email or self
+    const page1 = await invokeApp(
+      app,
+      'GET',
+      '/api/friends/suggestions?page=1&limit=2',
+      { headers: { Authorization: `Bearer ${existing.accessToken}` } }
+    );
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.suggestions.length, 2);
+    assert.equal(page1.body.suggestions[0].user.id, newest.user.id);
+    assert.equal(page1.body.suggestions[1].user.id, u2.user.id);
+    assert.equal(page1.body.suggestions[0].user.email, '');
+    assert.equal(page1.body.suggestions[0].user.passwordHash, undefined);
+    assert.equal(page1.body.pagination.total, 3);
+    assert.equal(page1.body.pagination.hasMore, true);
+
+    // Page 2 (limit=2) should return the remaining older user without duplicates
+    const page2 = await invokeApp(
+      app,
+      'GET',
+      '/api/friends/suggestions?page=2&limit=2',
+      { headers: { Authorization: `Bearer ${existing.accessToken}` } }
+    );
+    assert.equal(page2.status, 200);
+    assert.equal(page2.body.suggestions.length, 1);
+    assert.equal(page2.body.suggestions[0].user.id, u1.user.id);
+    assert.equal(page2.body.pagination.hasMore, false);
+
+    // Brand New User should not see itself in its own suggestions
+    const selfSugg = await invokeApp(app, 'GET', '/api/friends/suggestions', {
+      headers: { Authorization: `Bearer ${newest.accessToken}` },
+    });
+    assert.equal(selfSugg.status, 200);
+    assert.ok(
+      selfSugg.body.suggestions.every((s) => s.user.id !== newest.user.id)
+    );
+
+    // Pending outgoing request excludes target from suggestions
+    await invokeApp(app, 'POST', '/api/friends/requests', {
+      headers: { Authorization: `Bearer ${existing.accessToken}` },
+      body: { recipientId: newest.user.id },
+    });
+    const afterReq = await invokeApp(app, 'GET', '/api/friends/suggestions', {
+      headers: { Authorization: `Bearer ${existing.accessToken}` },
+    });
+    assert.ok(
+      afterReq.body.suggestions.every((s) => s.user.id !== newest.user.id)
+    );
+
+    // Search still finds the user with outgoing_pending status
+    const searchRes = await invokeApp(
+      app,
+      'GET',
+      '/api/friends/search?q=Brand%20New',
+      { headers: { Authorization: `Bearer ${existing.accessToken}` } }
+    );
+    assert.equal(searchRes.status, 200);
+    assert.equal(searchRes.body.users.length, 1);
+    assert.equal(searchRes.body.users[0].user.id, newest.user.id);
+    assert.equal(searchRes.body.users[0].relationshipStatus, 'outgoing_pending');
   });
 });

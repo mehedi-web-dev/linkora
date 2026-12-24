@@ -180,11 +180,17 @@ router.get('/search', async (req, res) => {
 /**
  * GET /api/friends/suggestions
  * People You May Know: users with no existing friendship or pending request,
- * ranked by mutual friends count and recency.
+ * ranked by mutual friends count and recency (newly registered users prioritized).
  */
 router.get('/suggestions', async (req, res) => {
   try {
     const meId = String(req.user.id);
+    const rawPage = req.query.page !== undefined ? Number(req.query.page) : 1;
+    const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : 10;
+    const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+    const limit =
+      Number.isInteger(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, 50) : 10;
+
     const usersCol = await getUsersCollection();
     const friendshipsCol = await getFriendshipsCollection();
 
@@ -208,17 +214,29 @@ router.get('/suggestions', async (req, res) => {
       }
     }
 
-    const candidates = await usersCol
-      .find(
-        {
-          _id: {
-            $nin: Array.from(excludedIds).map((id) => toUserObjectId(id)),
-          },
-        },
-        { projection: { passwordHash: 0 } }
-      )
-      .limit(25)
-      .toArray();
+    const candidateQuery = {
+      _id: {
+        $nin: Array.from(excludedIds).map((id) => toUserObjectId(id)),
+      },
+    };
+    const candidateCursor = usersCol.find(candidateQuery, {
+      projection: { passwordHash: 0, email: 0 },
+    });
+    if (typeof candidateCursor.sort === 'function') {
+      candidateCursor.sort({ createdAt: -1 });
+    }
+    const rawCandidates = await candidateCursor.limit(100).toArray();
+
+    // Deduplicate candidates by stringified _id
+    const seenCandidateIds = new Set();
+    const candidates = [];
+    for (const doc of rawCandidates) {
+      const cid = String(doc._id);
+      if (!excludedIds.has(cid) && !seenCandidateIds.has(cid)) {
+        seenCandidateIds.add(cid);
+        candidates.push(doc);
+      }
+    }
 
     // Compute mutual friends if the user has any accepted friends
     const mutualCounts = new Map();
@@ -246,18 +264,40 @@ router.get('/suggestions', async (req, res) => {
       }
     }
 
-    const suggestions = candidates
+    const ranked = candidates
       .map((doc) => {
-        const user = formatUser(doc);
+        const formatted = formatUser(doc);
+        // Never expose email addresses in friend suggestions
+        const publicUser = { ...formatted, email: '' };
         return {
-          user,
-          mutualFriendsCount: mutualCounts.get(user.id) || 0,
+          user: publicUser,
+          mutualFriendsCount: mutualCounts.get(publicUser.id) || 0,
         };
       })
-      .sort((a, b) => b.mutualFriendsCount - a.mutualFriendsCount)
-      .slice(0, 10);
+      .sort((a, b) => {
+        if (b.mutualFriendsCount !== a.mutualFriendsCount) {
+          return b.mutualFriendsCount - a.mutualFriendsCount;
+        }
+        const bTime = new Date(b.user.createdAt || 0).getTime();
+        const aTime = new Date(a.user.createdAt || 0).getTime();
+        return bTime - aTime;
+      });
 
-    return res.json({ suggestions });
+    const total = ranked.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const skip = (page - 1) * limit;
+    const suggestions = ranked.slice(skip, skip + limit);
+
+    return res.json({
+      suggestions,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore: page < totalPages,
+      },
+    });
   } catch (err) {
     return handleRouteError(res, err);
   }
