@@ -3,6 +3,10 @@ const { ObjectId } = require('mongodb');
 const { authenticate } = require('../middleware/auth');
 const { requireAdmin, requireSuperAdmin } = require('../middleware/admin');
 const { deleteUserAccount } = require('../utils/accountDeletion');
+const {
+  parseAnalyticsPeriod,
+  computeAdminAnalytics,
+} = require('../utils/adminAnalytics');
 const { cleanupMediaAsset } = require('../utils/mediaLifecycle');
 const { formatReport } = require('./reports');
 const {
@@ -1279,6 +1283,24 @@ router.patch('/reports/:id/resolve', (req, res) =>
 router.patch('/reports/:id/dismiss', (req, res) =>
   handleReportDecision(req, res, 'dismissed')
 );
+
+// ============================================================================
+// Platform Analytics & Insights
+// ============================================================================
+
+router.get('/analytics', async (req, res) => {
+  try {
+    const periodInfo = parseAnalyticsPeriod(req.query);
+    if (periodInfo.error) {
+      return res.status(400).json({ error: periodInfo.error });
+    }
+
+    const analytics = await computeAdminAnalytics(periodInfo);
+    return res.json(analytics);
+  } catch (err) {
+    return handleRouteError(res, err);
+  }
+});
 
 module.exports = router;
 module.exports.recordAdminAuditLog = recordAdminAuditLog;
