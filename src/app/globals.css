@@ -189,10 +189,16 @@
     outline: none;
   }
 
-  .lk-input,
-  .lk-select {
+  .lk-input {
     height: 2.625rem;
     padding: 0 0.875rem;
+  }
+
+  .lk-select {
+    height: auto;
+    min-height: 2.625rem;
+    padding: 0.5rem 0.875rem;
+    line-height: normal;
   }
 
   .lk-textarea {

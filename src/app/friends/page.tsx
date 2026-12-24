@@ -546,7 +546,7 @@ function FriendsContent() {
             <div
               role="tablist"
               aria-label="Friends sections"
-              className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5"
+              className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5 sm:flex-wrap sm:overflow-visible"
             >
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;

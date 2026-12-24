@@ -180,7 +180,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as PostVisibility)}
               disabled={isSubmitting}
-              className="lk-select h-9 w-auto rounded-full px-3 text-xs font-medium"
+              className="lk-select w-auto min-h-9 rounded-full px-3 py-1.5 text-xs font-medium"
             >
               <option value="public">Public</option>
               <option value="friends">Friends</option>

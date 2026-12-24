@@ -430,6 +430,19 @@ function MessagesContent() {
       setMessages((prev) =>
         prev.map((m) => (m.id === msgId ? updated : m))
       );
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.lastMessage?.messageId === msgId
+            ? {
+                ...c,
+                lastMessage: {
+                  ...c.lastMessage,
+                  content: updated.content,
+                },
+              }
+            : c
+        )
+      );
       setEditingMsgId(null);
       await loadConversations();
     } catch (err) {

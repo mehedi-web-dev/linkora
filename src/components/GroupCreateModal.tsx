@@ -130,7 +130,7 @@ export function GroupCreateModal({
               onChange={(e) => setName(e.target.value)}
               placeholder="Design Systems Guild"
               disabled={isSubmitting}
-              className={inputClass}
+              className={`${inputClass} py-0 leading-normal`}
             />
           </div>
 
@@ -170,7 +170,7 @@ export function GroupCreateModal({
                 onChange={(e) => setAvatar(e.target.value)}
                 placeholder="https://example.com/avatar.png"
                 disabled={isSubmitting}
-                className={inputClass}
+                className={`${inputClass} py-0 leading-normal`}
               />
             </div>
 
@@ -190,7 +190,7 @@ export function GroupCreateModal({
                 onChange={(e) => setCover(e.target.value)}
                 placeholder="https://example.com/cover.jpg"
                 disabled={isSubmitting}
-                className={inputClass}
+                className={`${inputClass} py-0 leading-normal`}
               />
             </div>
           </div>
@@ -207,7 +207,7 @@ export function GroupCreateModal({
               value={privacy}
               onChange={(e) => setPrivacy(e.target.value as GroupPrivacy)}
               disabled={isSubmitting}
-              className={inputClass}
+              className={`${inputClass} py-0 leading-normal`}
             >
               <option value="public">Public — Anyone can join</option>
               <option value="private">Private — Requires approval</option>
