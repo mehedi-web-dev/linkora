@@ -18,6 +18,7 @@ const notificationsRoutes = require('./routes/notifications');
 const conversationsRoutes = require('./routes/conversations');
 const messagesRoutes = require('./routes/messages');
 const uploadsRoutes = require('./routes/uploads');
+const cronRoutes = require('./routes/cron');
 
 const envPath = path.join(__dirname, '.env');
 if (fs.existsSync(envPath)) {
@@ -40,6 +41,7 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/conversations', conversationsRoutes);
 app.use('/api/messages', messagesRoutes);
 app.use('/api/uploads', uploadsRoutes);
+app.use('/api/internal/cron', cronRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'linkora-server is running' });
