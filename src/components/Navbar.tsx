@@ -213,6 +213,14 @@ export function Navbar() {
                     >
                       Dashboard
                     </Link>
+                    <Link
+                      href="/settings"
+                      role="menuitem"
+                      onClick={() => setIsProfileMenuOpen(false)}
+                      className="rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
+                    >
+                      Settings
+                    </Link>
                   </div>
 
                   <div className="border-t border-border pt-1">
