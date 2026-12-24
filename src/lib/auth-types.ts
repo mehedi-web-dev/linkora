@@ -528,3 +528,99 @@ export interface AdminReportsResponse {
   reports: AdminReportItem[];
   pagination: PostPagination;
 }
+
+export type AnalyticsPeriodPreset = "7d" | "30d" | "90d" | "12m";
+
+export interface AnalyticsDatePoint {
+  date: string;
+  count: number;
+}
+
+export interface AnalyticsActiveUser {
+  id: string;
+  name: string;
+  avatarUrl: string;
+  postsCount: number;
+  commentsCount: number;
+  totalActivity: number;
+}
+
+export interface AnalyticsActiveGroup {
+  id: string;
+  name: string;
+  privacy: GroupPrivacy | string;
+  memberCount: number;
+}
+
+export interface AnalyticsTimeSeriesPoint {
+  date: string;
+  users: number;
+  posts: number;
+  comments: number;
+  reactions: number;
+  groups: number;
+  messages: number;
+}
+
+export interface AdminAnalyticsResponse {
+  period: {
+    key: AnalyticsPeriodPreset | "custom";
+    startDate: string;
+    endDate: string;
+    days: number;
+    isCustom: boolean;
+  };
+  overview: {
+    totalUsers: number;
+    activeUsers: number;
+    suspendedUsers: number;
+    totalPosts: number;
+    totalComments: number;
+    totalReactions: number;
+    totalGroups: number;
+    totalMessages: number;
+    totalConversations: number;
+  };
+  users: {
+    total: number;
+    active: number;
+    suspended: number;
+    newInPeriod: number;
+    previousPeriodNew: number;
+    growthPercent: number;
+    dailyTrend: AnalyticsDatePoint[];
+    weeklyTrend: Array<{ week: string; count: number }>;
+    monthlyTrend: Array<{ month: string; count: number }>;
+  };
+  content: {
+    totalPosts: number;
+    totalComments: number;
+    totalReactions: number;
+    postsInPeriod: number;
+    commentsInPeriod: number;
+    reactionsInPeriod: number;
+    dailyPostsTrend: AnalyticsDatePoint[];
+    dailyCommentsTrend: AnalyticsDatePoint[];
+    dailyReactionsTrend: AnalyticsDatePoint[];
+  };
+  engagement: {
+    totalMessages: number;
+    messagesInPeriod: number;
+    totalConversations: number;
+    activeConversationsInPeriod: number;
+    averageReactionsPerPost: number;
+    averageCommentsPerPost: number;
+    mostActiveUsers: AnalyticsActiveUser[];
+    mostActiveGroups: AnalyticsActiveGroup[];
+  };
+  groups: {
+    total: number;
+    publicCount: number;
+    privateCount: number;
+    newInPeriod: number;
+    newMembershipsInPeriod: number;
+    creationTrend: AnalyticsDatePoint[];
+    membershipGrowthTrend: AnalyticsDatePoint[];
+  };
+  timeSeries: AnalyticsTimeSeriesPoint[];
+}

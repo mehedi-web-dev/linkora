@@ -1,4 +1,5 @@
 import type {
+  AdminAnalyticsResponse,
   AdminAuditLogsResponse,
   AdminCommentsResponse,
   AdminDashboardStatsResponse,
@@ -921,6 +922,25 @@ export const adminApi = {
           resolutionNote ? { resolutionNote } : {}
         ),
       }
+    );
+  },
+
+  getAnalytics(params?: {
+    period?: "7d" | "30d" | "90d" | "12m";
+    startDate?: string;
+    endDate?: string;
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.startDate && params?.endDate) {
+      sp.set("startDate", params.startDate);
+      sp.set("endDate", params.endDate);
+    } else if (params?.period) {
+      sp.set("period", params.period);
+    }
+    const qs = sp.toString();
+    return apiFetch<AdminAnalyticsResponse>(
+      `/api/admin/analytics${qs ? `?${qs}` : ""}`,
+      { method: "GET" }
     );
   },
 };
