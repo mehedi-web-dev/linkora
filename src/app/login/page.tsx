@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AuthFormShell } from "@/components/AuthFormShell";
 import { GuestRoute } from "@/components/RouteGuards";
@@ -16,6 +16,11 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const accountDeleted = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("deleted") === "1",
+    () => false
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -57,6 +62,14 @@ function LoginForm() {
       footerLinkLabel="Create one"
       footerLinkHref="/register"
     >
+      {accountDeleted && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+        >
+          Your account has been permanently deleted.
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <div className="flex flex-col gap-1.5">
           <label

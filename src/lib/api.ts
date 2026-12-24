@@ -682,3 +682,12 @@ export const uploadsApi = {
     });
   },
 };
+
+export const usersApi = {
+  deleteMe(payload: { password: string; confirmation: "DELETE" }) {
+    return apiFetch<{ message: string }>("/api/users/me", {
+      method: "DELETE",
+      body: JSON.stringify(payload),
+    });
+  },
+};

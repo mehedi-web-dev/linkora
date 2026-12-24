@@ -14,7 +14,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
-import { ApiError, profileApi } from "@/lib/api";
+import { ApiError, profileApi, setAccessToken, usersApi } from "@/lib/api";
 
 type SettingsSection = "account" | "profile" | "appearance" | "security";
 
@@ -86,6 +86,12 @@ function SettingsContent() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -193,6 +199,55 @@ function SettingsContent() {
       router.replace("/login");
     } finally {
       setIsLoggingOut(false);
+    }
+  }
+
+  function openDeleteModal() {
+    setDeletePassword("");
+    setShowDeletePassword(false);
+    setDeleteConfirmation("");
+    setDeleteError(null);
+    setIsDeleteOpen(true);
+  }
+
+  function closeDeleteModal() {
+    if (isDeletingAccount) return;
+    setIsDeleteOpen(false);
+    setDeletePassword("");
+    setShowDeletePassword(false);
+    setDeleteConfirmation("");
+    setDeleteError(null);
+  }
+
+  const canConfirmDelete =
+    deletePassword.length > 0 &&
+    deleteConfirmation === "DELETE" &&
+    !isDeletingAccount;
+
+  async function handleConfirmDeleteAccount(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!canConfirmDelete) return;
+
+    setDeleteError(null);
+    setIsDeletingAccount(true);
+    try {
+      await usersApi.deleteMe({
+        password: deletePassword,
+        confirmation: "DELETE",
+      });
+      setDeletePassword("");
+      setDeleteConfirmation("");
+      setIsDeleteOpen(false);
+      setAccessToken(null);
+      window.location.replace("/login?deleted=1");
+    } catch (err) {
+      setDeleteError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to delete account. Please try again."
+      );
+    } finally {
+      setIsDeletingAccount(false);
     }
   }
 
@@ -602,7 +657,7 @@ function SettingsContent() {
                     </Button>
                   </div>
 
-                  <div className="flex flex-col justify-between gap-3 rounded-xl border border-red-200 bg-red-50/50 p-4 sm:flex-row sm:items-center dark:border-red-900/40 dark:bg-red-950/20">
+                  <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-muted/50 p-4 sm:flex-row sm:items-center">
                     <div>
                       <p className="text-sm font-medium text-foreground">
                         Sign Out
@@ -613,12 +668,35 @@ function SettingsContent() {
                     </div>
                     <Button
                       size="sm"
-                      variant="danger"
+                      variant="secondary"
                       onClick={() => setIsSignOutOpen(true)}
                       className="w-fit shrink-0"
                     >
                       Sign Out
                     </Button>
+                  </div>
+
+                  <div className="border-t border-border pt-5">
+                    <div className="flex flex-col justify-between gap-4 rounded-xl border border-red-200 bg-red-50/50 p-4 sm:flex-row sm:items-center dark:border-red-900/50 dark:bg-red-950/20">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-semibold text-danger">
+                            Danger Zone — Delete Account
+                          </h3>
+                        </div>
+                        <p className="mt-1 text-xs leading-5 text-muted">
+                          Permanently delete your account. This action cannot be undone and removes your profile, posts, stories, comments, reactions, friendships, notifications, messages, group memberships, and uploaded media.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={openDeleteModal}
+                        className="w-fit shrink-0"
+                      >
+                        Delete Account
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </Card>
@@ -654,6 +732,101 @@ function SettingsContent() {
               {isLoggingOut ? "Signing out..." : "Sign Out"}
             </Button>
           </div>
+        </Modal>
+      )}
+
+      {isDeleteOpen && (
+        <Modal
+          title="Delete Account"
+          subtitle="This action is permanent and cannot be undone."
+          onClose={closeDeleteModal}
+          className="max-w-md"
+        >
+          <div className="mt-3 rounded-xl border border-red-200 bg-red-50/60 px-3.5 py-2.5 text-xs leading-5 text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+            Your account, profile, posts, stories, messages, friendships, and uploaded media will be permanently deleted.
+          </div>
+
+          {deleteError && (
+            <div
+              role="alert"
+              className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+            >
+              {deleteError}
+            </div>
+          )}
+
+          <form
+            onSubmit={handleConfirmDeleteAccount}
+            className="mt-4 flex flex-col gap-4"
+            noValidate
+          >
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="delete-account-password"
+                className="text-xs font-medium text-foreground"
+              >
+                Current Password
+              </label>
+              <div className="relative flex items-center">
+                <Input
+                  id="delete-account-password"
+                  type={showDeletePassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Enter your password"
+                  disabled={isDeletingAccount}
+                  className="pr-14"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowDeletePassword((v) => !v)}
+                  aria-label={showDeletePassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 text-xs font-medium text-muted hover:text-foreground"
+                >
+                  {showDeletePassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="delete-account-confirmation"
+                className="text-xs font-medium text-foreground"
+              >
+                Type <span className="font-mono font-semibold">DELETE</span> to confirm
+              </label>
+              <Input
+                id="delete-account-confirmation"
+                type="text"
+                value={deleteConfirmation}
+                onChange={(e) => setDeleteConfirmation(e.target.value)}
+                placeholder="DELETE"
+                disabled={isDeletingAccount}
+              />
+            </div>
+
+            <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={isDeletingAccount}
+                onClick={closeDeleteModal}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                variant="danger"
+                disabled={!canConfirmDelete}
+              >
+                {isDeletingAccount
+                  ? "Deleting..."
+                  : "Permanently Delete Account"}
+              </Button>
+            </div>
+          </form>
         </Modal>
       )}
     </div>

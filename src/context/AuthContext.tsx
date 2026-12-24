@@ -25,6 +25,7 @@ interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<User>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<boolean>;
+  clearSession: () => void;
   setCurrentUser: (user: User) => void;
 }
 
@@ -130,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       refreshSession,
+      clearSession: clearAuthState,
       setCurrentUser,
     }),
     [
@@ -139,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       refreshSession,
+      clearAuthState,
       setCurrentUser,
     ]
   );
