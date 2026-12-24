@@ -377,10 +377,16 @@ function GroupsContent() {
     setIsCreateOpen(false);
     setActiveTab("my");
     setStatusMessage(`Group "${group.name}" created.`);
+    setMyGroups((prev) =>
+      prev.some((g) => g.id === group.id) ? prev : [group, ...prev]
+    );
+    setDiscoverGroups((prev) =>
+      prev.some((g) => g.id === group.id) ? prev : [group, ...prev]
+    );
     try {
       await refreshLists(searchQuery);
     } catch {
-      setMyGroups((prev) => [group, ...prev]);
+      // Optimistic state already updated
     }
   }
 
@@ -491,7 +497,7 @@ function GroupsContent() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search groups by name or description..."
+              placeholder="Search groups..."
               aria-label="Search groups"
               className="flex-1"
             />

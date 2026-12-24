@@ -213,7 +213,7 @@ function SettingsContent() {
           </div>
           <Link
             href="/profile"
-            className="lk-btn lk-btn-secondary h-9 w-fit px-4 text-xs"
+            className="lk-btn lk-btn-secondary h-9 w-fit shrink-0 whitespace-nowrap px-4 text-xs"
           >
             View Public Profile
           </Link>

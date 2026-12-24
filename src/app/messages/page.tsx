@@ -497,7 +497,7 @@ function MessagesContent() {
     <div className="flex h-dvh flex-col overflow-hidden bg-background font-sans">
       <Navbar />
 
-      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 gap-4 p-3 sm:p-6">
+      <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 gap-4 p-3 sm:p-6">
         {/* Conversation List Panel */}
         <aside
           aria-label="Conversations"
@@ -1000,7 +1000,7 @@ function MessagesContent() {
             </>
           )}
         </Card>
-      </div>
+      </main>
 
       {isNewModalOpen && (
         <NewConversationModal
