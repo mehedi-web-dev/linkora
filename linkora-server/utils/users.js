@@ -13,6 +13,7 @@ const notificationIndexesEnsuredDbs = new WeakSet();
 const conversationIndexesEnsuredDbs = new WeakSet();
 const messageIndexesEnsuredDbs = new WeakSet();
 const uploadIndexesEnsuredDbs = new WeakSet();
+const adminAuditLogIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -187,6 +188,21 @@ async function getUploadsCollection() {
   return uploads;
 }
 
+async function getAdminAuditLogsCollection() {
+  const db = getDb();
+  const logs = db.collection('adminAuditLogs');
+  if (
+    !adminAuditLogIndexesEnsuredDbs.has(db) &&
+    typeof logs.createIndex === 'function'
+  ) {
+    await logs.createIndex({ createdAt: -1 });
+    await logs.createIndex({ adminId: 1, createdAt: -1 });
+    await logs.createIndex({ targetId: 1, createdAt: -1 });
+    adminAuditLogIndexesEnsuredDbs.add(db);
+  }
+  return logs;
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -196,6 +212,8 @@ function formatUser(user) {
     id: String(user._id),
     name: user.name || '',
     email: user.email,
+    role: user.role || 'user',
+    status: user.status || 'active',
     bio: user.bio || '',
     headline: user.headline || '',
     location: user.location || '',
@@ -230,6 +248,7 @@ module.exports = {
   getConversationsCollection,
   getMessagesCollection,
   getUploadsCollection,
+  getAdminAuditLogsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,

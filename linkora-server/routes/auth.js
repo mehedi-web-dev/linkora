@@ -59,6 +59,8 @@ router.post('/register', async (req, res) => {
       name: trimmedName,
       email: normalizedEmail,
       passwordHash,
+      role: 'user',
+      status: 'active',
       createdAt: new Date(),
     };
 
@@ -99,6 +101,10 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
+    if (user.status === 'suspended') {
+      return res.status(403).json({ error: 'Account is suspended' });
+    }
+
     const accessToken = issueAuthTokens(res, user);
     return res.json({
       user: formatUser(user),
@@ -135,6 +141,10 @@ router.post('/refresh', async (req, res) => {
 
     if (!user) {
       return res.status(401).json({ error: 'User not found' });
+    }
+
+    if (user.status === 'suspended') {
+      return res.status(403).json({ error: 'Account is suspended' });
     }
 
     const accessToken = issueAuthTokens(res, user);
