@@ -57,6 +57,11 @@ export interface FriendSuggestion {
   mutualFriendsCount: number;
 }
 
+export interface FriendSuggestionsResponse {
+  suggestions: FriendSuggestion[];
+  pagination?: PostPagination;
+}
+
 export type PostVisibility = "public" | "friends" | "private";
 export type PostMediaType = "image" | "video";
 

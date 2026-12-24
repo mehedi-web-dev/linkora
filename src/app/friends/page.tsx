@@ -18,9 +18,12 @@ import type {
   FriendConnection,
   FriendRequestItem,
   FriendSuggestion,
+  PostPagination,
   User,
   UserSearchResult,
 } from "@/lib/auth-types";
+
+const SUGGESTIONS_LIMIT = 10;
 
 type FriendsTab = "all" | "requests" | "sent" | "discover";
 
@@ -49,8 +52,8 @@ function FriendCard({
   badge?: ReactNode;
   actions: ReactNode;
 }) {
-  const displayName = user.name || user.email.split("@")[0];
-  const secondaryText = subtitle || user.headline || user.email;
+  const displayName = user.name || "Linkora User";
+  const secondaryText = subtitle || user.headline || "Linkora member";
 
   return (
     <Card className="flex flex-col justify-between gap-4 p-4 transition-shadow hover:shadow-md sm:p-5">
@@ -151,6 +154,10 @@ function FriendsContent() {
   const [incoming, setIncoming] = useState<FriendRequestItem[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequestItem[]>([]);
   const [suggestions, setSuggestions] = useState<FriendSuggestion[]>([]);
+  const [suggestionsPagination, setSuggestionsPagination] =
+    useState<PostPagination | null>(null);
+  const [isLoadingMoreSuggestions, setIsLoadingMoreSuggestions] =
+    useState(false);
 
   const [activeTab, setActiveTab] = useState<FriendsTab>("all");
   const [filterText, setFilterText] = useState("");
@@ -170,12 +177,13 @@ function FriendsContent() {
     try {
       const [overview, sugg] = await Promise.all([
         friendsApi.getOverview(),
-        friendsApi.getSuggestions(),
+        friendsApi.getSuggestions(1, SUGGESTIONS_LIMIT),
       ]);
       setFriends(overview.friends);
       setIncoming(overview.incomingRequests);
       setOutgoing(overview.outgoingRequests);
       setSuggestions(sugg.suggestions);
+      setSuggestionsPagination(sugg.pagination || null);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Failed to load connections."
@@ -192,13 +200,14 @@ function FriendsContent() {
       try {
         const [overview, sugg] = await Promise.all([
           friendsApi.getOverview(),
-          friendsApi.getSuggestions(),
+          friendsApi.getSuggestions(1, SUGGESTIONS_LIMIT),
         ]);
         if (!active) return;
         setFriends(overview.friends);
         setIncoming(overview.incomingRequests);
         setOutgoing(overview.outgoingRequests);
         setSuggestions(sugg.suggestions);
+        setSuggestionsPagination(sugg.pagination || null);
       } catch (err) {
         if (active) {
           setError(
@@ -244,6 +253,32 @@ function FriendsContent() {
   function clearSearch() {
     setSearchQuery("");
     setSearchResults(null);
+  }
+
+  async function handleLoadMoreSuggestions() {
+    if (!suggestionsPagination?.hasMore || isLoadingMoreSuggestions) return;
+    setIsLoadingMoreSuggestions(true);
+    setError(null);
+    try {
+      const nextPage = suggestionsPagination.page + 1;
+      const res = await friendsApi.getSuggestions(nextPage, SUGGESTIONS_LIMIT);
+      setSuggestions((prev) => {
+        const seen = new Set(prev.map((item) => item.user.id));
+        const incomingUnique = res.suggestions.filter(
+          (item) => !seen.has(item.user.id)
+        );
+        return [...prev, ...incomingUnique];
+      });
+      setSuggestionsPagination(res.pagination || null);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Failed to load more suggestions."
+      );
+    } finally {
+      setIsLoadingMoreSuggestions(false);
+    }
   }
 
   async function executeAction(
@@ -306,7 +341,11 @@ function FriendsContent() {
     { id: "all", label: "All Friends", count: friends.length },
     { id: "requests", label: "Friend Requests", count: incoming.length },
     { id: "sent", label: "Sent Requests", count: outgoing.length },
-    { id: "discover", label: "Discover People", count: suggestions.length },
+    {
+      id: "discover",
+      label: "Discover People",
+      count: suggestionsPagination?.total ?? suggestions.length,
+    },
   ];
 
   return (
@@ -853,48 +892,65 @@ function FriendsContent() {
                     }
                   />
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {filteredSuggestions.map(({ user, mutualFriendsCount }) => (
-                      <FriendCard
-                        key={user.id}
-                        user={user}
-                        meta={
-                          mutualFriendsCount > 0
-                            ? `${mutualFriendsCount} mutual ${
-                                mutualFriendsCount === 1 ? "friend" : "friends"
-                              }`
-                            : undefined
-                        }
-                        actions={
-                          <>
-                            <Link
-                              href={`/profile/${user.id}`}
-                              className="lk-btn lk-btn-secondary h-8 px-3.5 text-xs"
-                            >
-                              View Profile
-                            </Link>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              disabled={pendingActionId === `add-${user.id}`}
-                              onClick={() =>
-                                executeAction(
-                                  `add-${user.id}`,
-                                  async () => {
-                                    await friendsApi.sendRequest(user.id);
-                                  },
-                                  "Friend request sent."
-                                )
-                              }
-                            >
-                              {pendingActionId === `add-${user.id}`
-                                ? "Sending..."
-                                : "Add Friend"}
-                            </Button>
-                          </>
-                        }
-                      />
-                    ))}
+                  <div className="flex flex-col gap-5">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {filteredSuggestions.map(({ user, mutualFriendsCount }) => (
+                        <FriendCard
+                          key={user.id}
+                          user={user}
+                          meta={
+                            mutualFriendsCount > 0
+                              ? `${mutualFriendsCount} mutual ${
+                                  mutualFriendsCount === 1 ? "friend" : "friends"
+                                }`
+                              : undefined
+                          }
+                          actions={
+                            <>
+                              <Link
+                                href={`/profile/${user.id}`}
+                                className="lk-btn lk-btn-secondary h-8 px-3.5 text-xs"
+                              >
+                                View Profile
+                              </Link>
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                disabled={pendingActionId === `add-${user.id}`}
+                                onClick={() =>
+                                  executeAction(
+                                    `add-${user.id}`,
+                                    async () => {
+                                      await friendsApi.sendRequest(user.id);
+                                    },
+                                    "Friend request sent."
+                                  )
+                                }
+                              >
+                                {pendingActionId === `add-${user.id}`
+                                  ? "Sending..."
+                                  : "Add Friend"}
+                              </Button>
+                            </>
+                          }
+                        />
+                      ))}
+                    </div>
+
+                    {suggestionsPagination?.hasMore && (
+                      <div className="flex justify-center pt-1">
+                        <Button
+                          variant="secondary"
+                          size="md"
+                          disabled={isLoadingMoreSuggestions}
+                          onClick={handleLoadMoreSuggestions}
+                        >
+                          {isLoadingMoreSuggestions
+                            ? "Loading more..."
+                            : "Load More"}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
             </div>

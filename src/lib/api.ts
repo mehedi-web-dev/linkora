@@ -11,7 +11,7 @@ import type {
   FeedResponse,
   FriendRequestItem,
   FriendsOverviewResponse,
-  FriendSuggestion,
+  FriendSuggestionsResponse,
   Group,
   GroupJoinRequest,
   GroupMember,
@@ -231,9 +231,13 @@ export const friendsApi = {
     );
   },
 
-  getSuggestions() {
-    return apiFetch<{ suggestions: FriendSuggestion[] }>(
-      "/api/friends/suggestions",
+  getSuggestions(page = 1, limit = 10) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    return apiFetch<FriendSuggestionsResponse>(
+      `/api/friends/suggestions?${params.toString()}`,
       { method: "GET" }
     );
   },
