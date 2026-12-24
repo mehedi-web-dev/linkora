@@ -27,7 +27,7 @@ export function UserAvatar({
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-black/[.08] bg-zinc-900 font-semibold text-white dark:border-white/[.145] dark:bg-zinc-100 dark:text-zinc-950 ${dimensions}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-accent font-semibold text-accent-foreground ${dimensions}`}
     >
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element

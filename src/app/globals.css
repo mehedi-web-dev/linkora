@@ -81,6 +81,7 @@
     font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
       sans-serif;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
 
   :focus-visible {
@@ -226,5 +227,19 @@
     font-size: 0.75rem;
     font-weight: 500;
     color: var(--muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin,
+  .animate-pulse {
+    animation: none;
+  }
+
+  .lk-btn,
+  .lk-input,
+  .lk-textarea,
+  .lk-select {
+    transition: none;
   }
 }

@@ -6,13 +6,17 @@ import { useAuth } from "@/context/AuthContext";
 
 function AuthLoadingScreen({ label }: { label: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center bg-zinc-50 px-4 font-sans dark:bg-black">
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-1 items-center justify-center bg-background px-4 font-sans"
+    >
       <div className="flex flex-col items-center gap-3 text-center">
         <div
-          className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100"
+          className="h-8 w-8 animate-spin rounded-full border-2 border-border-strong border-t-foreground"
           aria-hidden="true"
         />
-        <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm font-medium text-muted">
           {label}
         </p>
       </div>
