@@ -161,6 +161,7 @@ function formatPost(post, author, engagement = emptyEngagement()) {
     id: String(post._id),
     authorId: String(post.authorId),
     author: author || null,
+    postType: post.postType || 'standard',
     content: post.content || '',
     media: post.media || null,
     visibility: post.visibility,

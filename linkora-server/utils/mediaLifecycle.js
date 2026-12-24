@@ -86,6 +86,15 @@ async function isAssetReferencedElsewhere(url, exclude = {}) {
           config?.cloudName
         )
       ) {
+        const isOwnAutoProfilePost =
+          exclude.userId &&
+          exclude.profileField &&
+          String(p.authorId) === String(exclude.userId) &&
+          (p.postType === 'profile_picture_update' ||
+            p.postType === 'cover_photo_update');
+        if (isOwnAutoProfilePost) {
+          continue;
+        }
         if (!exclude.postId || String(p._id) !== String(exclude.postId)) {
           return true;
         }

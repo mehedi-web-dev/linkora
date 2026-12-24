@@ -3,6 +3,7 @@ const { ObjectId } = require('mongodb');
 const { authenticate } = require('../middleware/auth');
 const {
   getUsersCollection,
+  getPostsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
@@ -87,6 +88,40 @@ async function fetchUserById(res, rawId) {
   return res.json({ user: formatUser(user) });
 }
 
+async function createProfileMediaPost({ authorId, postType, content, imageUrl }) {
+  if (!imageUrl) return null;
+  const postsCol = await getPostsCollection();
+  if (
+    !postsCol ||
+    typeof postsCol.findOne !== 'function' ||
+    typeof postsCol.insertOne !== 'function'
+  ) {
+    return null;
+  }
+
+  const existing = await postsCol.findOne({
+    authorId: String(authorId),
+    postType,
+    'media.url': imageUrl,
+  });
+  if (existing) {
+    return existing;
+  }
+
+  const now = new Date();
+  const doc = {
+    authorId: String(authorId),
+    postType,
+    content,
+    media: { type: 'image', url: imageUrl },
+    visibility: 'public',
+    createdAt: now,
+    updatedAt: now,
+  };
+  const res = await postsCol.insertOne(doc);
+  return { ...doc, _id: res.insertedId };
+}
+
 async function updateOwnProfile(req, res, targetId) {
   if (!ObjectId.isValid(targetId)) {
     return res.status(400).json({ error: 'Invalid user ID' });
@@ -144,6 +179,24 @@ async function updateOwnProfile(req, res, targetId) {
         ownerId: targetId,
         expectedPurpose: 'cover',
         exclude: { userId: targetId, profileField: 'coverUrl' },
+      });
+    }
+
+    if (updates.avatarUrl && updates.avatarUrl !== existingUser.avatarUrl) {
+      await createProfileMediaPost({
+        authorId: targetId,
+        postType: 'profile_picture_update',
+        content: 'Updated their profile picture.',
+        imageUrl: updates.avatarUrl,
+      });
+    }
+
+    if (updates.coverUrl && updates.coverUrl !== existingUser.coverUrl) {
+      await createProfileMediaPost({
+        authorId: targetId,
+        postType: 'cover_photo_update',
+        content: 'Updated their cover photo.',
+        imageUrl: updates.coverUrl,
       });
     }
   }
