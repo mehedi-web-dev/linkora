@@ -63,6 +63,124 @@ function signCloudinaryParams(params, apiSecret) {
     .digest('hex');
 }
 
+/**
+ * Parse a Cloudinary delivery URL into { cloudName, resourceType, publicId, ownerId, purpose }.
+ * Returns null if the URL is not a Cloudinary asset URL for this app's user folders.
+ */
+function extractCloudinaryAssetFromUrl(rawUrl, expectedCloudName) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return null;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+
+  if (parsed.hostname !== 'res.cloudinary.com') {
+    return null;
+  }
+
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  // Expected: /<cloudName>/<resourceType>/upload/(v<digits>/)?linkora/users/<userId>/<purpose>/<assetKey>(.<ext>)?
+  if (segments.length < 5 || segments[2] !== 'upload') {
+    return null;
+  }
+
+  const cloudName = segments[0];
+  if (expectedCloudName && cloudName !== expectedCloudName) {
+    return null;
+  }
+
+  const resourceType = segments[1];
+  if (resourceType !== 'image' && resourceType !== 'video') {
+    return null;
+  }
+
+  let rest = segments.slice(3);
+  if (rest[0] && /^v\d+$/.test(rest[0])) {
+    rest = rest.slice(1);
+  }
+
+  if (rest.length < 5 || rest[0] !== 'linkora' || rest[1] !== 'users') {
+    return null;
+  }
+
+  const ownerId = rest[2];
+  const purpose = rest[3];
+  const lastSegment = rest[rest.length - 1];
+  const strippedLast = lastSegment.replace(/\.[^.]+$/, '');
+  const publicIdParts = [...rest.slice(0, -1), strippedLast];
+  const publicId = publicIdParts.join('/');
+
+  return {
+    cloudName,
+    resourceType,
+    publicId,
+    ownerId,
+    purpose,
+  };
+}
+
+/**
+ * Destroy an asset on Cloudinary via the authenticated REST destroy endpoint.
+ */
+async function destroyCloudinaryAsset({ publicId, resourceType = 'image' }) {
+  const config = getCloudinaryConfig();
+  if (!config) {
+    return {
+      ok: false,
+      retryable: true,
+      error: 'Cloudinary upload service is not configured',
+    };
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = signCloudinaryParams(
+    { public_id: publicId, timestamp },
+    config.apiSecret
+  );
+
+  const form = new URLSearchParams({
+    public_id: publicId,
+    api_key: config.apiKey,
+    timestamp: String(timestamp),
+    signature,
+  });
+
+  try {
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${config.cloudName}/${resourceType}/destroy`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString(),
+      }
+    );
+
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && (data.result === 'ok' || data.result === 'not found')) {
+      return { ok: true, result: data.result };
+    }
+
+    return {
+      ok: false,
+      retryable: true,
+      error:
+        data?.error?.message ||
+        `Cloudinary destroy failed with status ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      retryable: true,
+      error: err?.message || 'Network error calling Cloudinary destroy',
+    };
+  }
+}
+
 module.exports = {
   APPROVED_PURPOSES,
   PURPOSE_RESOURCE_TYPES,
@@ -70,4 +188,6 @@ module.exports = {
   buildUserUploadFolder,
   getAllowedFormatsFor,
   signCloudinaryParams,
+  extractCloudinaryAssetFromUrl,
+  destroyCloudinaryAsset,
 };

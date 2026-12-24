@@ -12,6 +12,7 @@ const {
   handleRouteError,
 } = require('../utils/users');
 const { getEngagementMap, emptyEngagement } = require('../utils/engagement');
+const { cleanupMediaAsset } = require('../utils/mediaLifecycle');
 
 const router = express.Router();
 
@@ -440,6 +441,20 @@ async function handleUpdatePost(req, res) {
       { $set: updates }
     );
 
+    if (
+      parsed.media !== undefined &&
+      post.media &&
+      post.media.url &&
+      (!parsed.media || parsed.media.url !== post.media.url)
+    ) {
+      await cleanupMediaAsset({
+        url: post.media.url,
+        ownerId: meId,
+        expectedPurpose: 'post',
+        exclude: { postId: String(post._id) },
+      });
+    }
+
     const updated = { ...post, ...updates };
     const usersCol = await getUsersCollection();
     const authorDoc = await usersCol.findOne(
@@ -489,6 +504,15 @@ router.delete('/:id', async (req, res) => {
     }
 
     await postsCol.deleteOne({ _id: toUserObjectId(id) });
+
+    if (post.media && post.media.url) {
+      await cleanupMediaAsset({
+        url: post.media.url,
+        ownerId: meId,
+        expectedPurpose: 'post',
+        exclude: { postId: String(post._id) },
+      });
+    }
 
     const reactionsCol = await getReactionsCollection();
     const commentsCol = await getCommentsCollection();

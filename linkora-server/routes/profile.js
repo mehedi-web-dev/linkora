@@ -7,6 +7,7 @@ const {
   formatUser,
   handleRouteError,
 } = require('../utils/users');
+const { cleanupMediaAsset } = require('../utils/mediaLifecycle');
 
 const router = express.Router();
 
@@ -105,11 +106,45 @@ async function updateOwnProfile(req, res, targetId) {
   const users = await getUsersCollection();
   const userId = toUserObjectId(targetId);
 
+  const existingUser = await users.findOne(
+    { _id: userId },
+    { projection: { passwordHash: 0 } }
+  );
+  if (!existingUser) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
   if (Object.keys(updates).length > 0) {
     updates.updatedAt = new Date();
     const result = await users.updateOne({ _id: userId }, { $set: updates });
     if (result.matchedCount === 0) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (
+      updates.avatarUrl !== undefined &&
+      existingUser.avatarUrl &&
+      updates.avatarUrl !== existingUser.avatarUrl
+    ) {
+      await cleanupMediaAsset({
+        url: existingUser.avatarUrl,
+        ownerId: targetId,
+        expectedPurpose: 'avatar',
+        exclude: { userId: targetId, profileField: 'avatarUrl' },
+      });
+    }
+
+    if (
+      updates.coverUrl !== undefined &&
+      existingUser.coverUrl &&
+      updates.coverUrl !== existingUser.coverUrl
+    ) {
+      await cleanupMediaAsset({
+        url: existingUser.coverUrl,
+        ownerId: targetId,
+        expectedPurpose: 'cover',
+        exclude: { userId: targetId, profileField: 'coverUrl' },
+      });
     }
   }
 

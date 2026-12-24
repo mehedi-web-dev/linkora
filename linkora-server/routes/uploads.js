@@ -14,7 +14,13 @@ const {
   buildUserUploadFolder,
   getAllowedFormatsFor,
   signCloudinaryParams,
+  destroyCloudinaryAsset,
 } = require('../utils/cloudinary');
+const {
+  isAssetReferencedElsewhere,
+  findOrphanedUploads,
+  retryFailedCleanups,
+} = require('../utils/mediaLifecycle');
 
 const router = express.Router();
 
@@ -152,6 +158,8 @@ router.get('/', async (req, res) => {
         folder: doc.folder,
         publicId: doc.publicId,
         status: doc.status,
+        cleanupAttempts: doc.cleanupAttempts || 0,
+        lastCleanupError: doc.lastCleanupError || null,
         createdAt: doc.createdAt,
       })),
     });
@@ -161,8 +169,51 @@ router.get('/', async (req, res) => {
 });
 
 /**
+ * GET /api/uploads/orphans
+ * Identify unreferenced signed uploads owned by the authenticated user.
+ */
+router.get('/orphans', async (req, res) => {
+  try {
+    const meId = String(req.user.id);
+    const minAgeMinutes = Number(req.query.minAgeMinutes);
+    const minAgeMs =
+      Number.isFinite(minAgeMinutes) && minAgeMinutes >= 0
+        ? minAgeMinutes * 60 * 1000
+        : 0;
+
+    const orphans = await findOrphanedUploads(meId, { minAgeMs });
+    return res.json({
+      orphans: orphans.map((doc) => ({
+        id: String(doc._id),
+        purpose: doc.purpose,
+        resourceType: doc.resourceType,
+        folder: doc.folder,
+        publicId: doc.publicId,
+        createdAt: doc.createdAt,
+      })),
+    });
+  } catch (err) {
+    return handleRouteError(res, err);
+  }
+});
+
+/**
+ * POST /api/uploads/cleanup/retry
+ * Retry previously failed Cloudinary cleanup operations for the authenticated user.
+ */
+router.post('/cleanup/retry', async (req, res) => {
+  try {
+    const meId = String(req.user.id);
+    const results = await retryFailedCleanups(meId);
+    return res.json({ results });
+  } catch (err) {
+    return handleRouteError(res, err);
+  }
+});
+
+/**
  * DELETE /api/uploads/:id
- * Delete an owned upload tracking record (owner only).
+ * Delete an owned upload asset from Cloudinary and remove its tracking record.
  */
 router.delete('/:id', async (req, res) => {
   try {
@@ -183,6 +234,51 @@ router.delete('/:id', async (req, res) => {
       return res.status(403).json({
         error: 'Forbidden: you can only delete your own upload assets',
       });
+    }
+
+    const expectedPrefix = `${buildUserUploadFolder(meId, asset.purpose)}/`;
+    if (
+      !APPROVED_PURPOSES.has(asset.purpose) ||
+      typeof asset.publicId !== 'string' ||
+      !asset.publicId.startsWith(expectedPrefix)
+    ) {
+      return res.status(403).json({
+        error: 'Forbidden: asset path does not match your user purpose folder',
+      });
+    }
+
+    const config = getCloudinaryConfig();
+    if (config) {
+      const candidateUrl = `https://res.cloudinary.com/${config.cloudName}/${asset.resourceType}/upload/${asset.publicId}`;
+      const stillReferenced = await isAssetReferencedElsewhere(candidateUrl);
+      if (stillReferenced) {
+        return res.status(409).json({
+          error: 'Asset is still referenced by an active profile, post, or story',
+        });
+      }
+
+      const destroyRes = await destroyCloudinaryAsset({
+        publicId: asset.publicId,
+        resourceType: asset.resourceType,
+      });
+
+      if (!destroyRes.ok) {
+        await uploadsCol.updateOne(
+          { _id: asset._id },
+          {
+            $set: {
+              status: 'cleanup_failed',
+              cleanupAttempts: (asset.cleanupAttempts || 0) + 1,
+              lastCleanupError: destroyRes.error,
+              lastCleanupAttemptAt: new Date(),
+            },
+          }
+        );
+        return res.status(502).json({
+          error: destroyRes.error,
+          cleanupStatus: 'cleanup_failed',
+        });
+      }
     }
 
     await uploadsCol.deleteOne({ _id: asset._id });

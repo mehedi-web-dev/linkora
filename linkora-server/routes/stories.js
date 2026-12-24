@@ -10,6 +10,7 @@ const {
   handleRouteError,
 } = require('../utils/users');
 const { buildPairKey } = require('../utils/engagement');
+const { cleanupMediaAsset } = require('../utils/mediaLifecycle');
 
 const router = express.Router();
 
@@ -403,6 +404,16 @@ router.delete('/:id', async (req, res) => {
     }
 
     await storiesCol.deleteOne({ _id: toUserObjectId(id) });
+
+    if (story.mediaUrl) {
+      await cleanupMediaAsset({
+        url: story.mediaUrl,
+        ownerId: meId,
+        expectedPurpose: 'story',
+        exclude: { storyId: String(story._id) },
+      });
+    }
+
     return res.json({ message: 'Story deleted successfully' });
   } catch (err) {
     return handleRouteError(res, err);

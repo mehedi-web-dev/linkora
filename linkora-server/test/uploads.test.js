@@ -129,6 +129,12 @@ function createInMemoryCollection() {
       docs.push({ ...doc, _id });
       return { insertedId: _id };
     },
+    async updateOne(query, update) {
+      const idx = docs.findIndex((doc) => matchesQuery(doc, query));
+      if (idx === -1) return { matchedCount: 0, modifiedCount: 0 };
+      docs[idx] = { ...docs[idx], ...(update.$set || {}) };
+      return { matchedCount: 1, modifiedCount: 1 };
+    },
     async deleteOne(query) {
       const idx = docs.findIndex((doc) => matchesQuery(doc, query));
       if (idx === -1) return { deletedCount: 0 };
@@ -142,6 +148,7 @@ describe('Cloudinary Upload Signature & Ownership API', () => {
   let usersCollection;
   let uploadsCollection;
   const originalEnv = { ...process.env };
+  const originalFetch = global.fetch;
 
   beforeEach(async () => {
     process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017';
@@ -176,6 +183,7 @@ describe('Cloudinary Upload Signature & Ownership API', () => {
   });
 
   afterEach(async () => {
+    global.fetch = originalFetch;
     mock.restoreAll();
     await mongo.closeDatabaseConnection();
     process.env = { ...originalEnv };
@@ -293,6 +301,11 @@ describe('Cloudinary Upload Signature & Ownership API', () => {
   });
 
   it('enforces ownership on folder targeting and tracked asset deletion', async () => {
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: 'ok' }),
+    });
     const alice = await registerUser('Alice', 'alice@example.com');
     const bob = await registerUser('Bob', 'bob@example.com');
 
