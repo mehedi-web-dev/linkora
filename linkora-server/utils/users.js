@@ -181,6 +181,7 @@ async function getUploadsCollection() {
   ) {
     await uploads.createIndex({ ownerId: 1, createdAt: -1 });
     await uploads.createIndex({ publicId: 1 }, { unique: true, sparse: true });
+    await uploads.createIndex({ status: 1, purpose: 1, createdAt: 1 });
     uploadIndexesEnsuredDbs.add(db);
   }
   return uploads;
