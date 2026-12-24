@@ -123,11 +123,20 @@ export function StoriesSection() {
       )}
 
       {isLoading ? (
-        <p className="py-3 text-xs text-zinc-500 dark:text-zinc-400">
-          Loading stories...
-        </p>
+        <div
+          className="flex gap-4 overflow-x-auto pb-1"
+          aria-label="Loading stories"
+          aria-busy="true"
+        >
+          {[0, 1, 2, 3, 4].map((idx) => (
+            <div key={idx} className="flex shrink-0 flex-col items-center gap-2">
+              <div className="h-14 w-14 animate-pulse rounded-full bg-surface-muted" />
+              <div className="h-2.5 w-12 animate-pulse rounded bg-surface-muted" />
+            </div>
+          ))}
+        </div>
       ) : stories.length === 0 ? (
-        <p className="py-3 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="py-3 text-xs text-muted">
           No active stories yet. Share a photo or video story for your friends!
         </p>
       ) : (

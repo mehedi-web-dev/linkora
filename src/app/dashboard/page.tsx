@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { ProtectedRoute } from "@/components/RouteGuards";
 import { UserAvatar } from "@/components/UserAvatar";
+import { Badge, Button, Card } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import {
   friendsApi,
@@ -134,7 +135,8 @@ function DashboardContent() {
     { href: "/messages", label: "Messages", primary: false },
     { href: "/friends", label: "Find Friends", primary: false },
     { href: "/groups", label: "Browse Groups", primary: false },
-    { href: "/profile", label: "Edit Profile", primary: false },
+    { href: "/profile", label: "Profile", primary: false },
+    { href: "/settings", label: "Settings", primary: false },
   ];
 
   return (
@@ -174,9 +176,17 @@ function DashboardContent() {
         {statusMessage && (
           <div
             role="status"
-            className="lk-card px-4 py-3 text-sm text-foreground"
+            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
           >
-            {statusMessage}
+            <span>{statusMessage}</span>
+            <button
+              type="button"
+              onClick={() => setStatusMessage(null)}
+              aria-label="Dismiss status message"
+              className="text-xs font-medium underline-offset-2 hover:underline"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
@@ -189,14 +199,18 @@ function DashboardContent() {
             <Link
               key={card.label}
               href={card.href}
-              className="lk-card flex flex-col justify-between gap-2 p-5 transition-colors hover:bg-surface-muted/60"
+              className="lk-card flex flex-col justify-between gap-2 p-5 transition-all hover:bg-surface-muted/60 hover:shadow-md"
             >
               <span className="text-xs font-medium text-muted">
                 {card.label}
               </span>
-              <span className="text-2xl font-semibold tracking-tight text-foreground">
-                {isLoadingStats ? "..." : card.value}
-              </span>
+              {isLoadingStats ? (
+                <div className="my-0.5 h-7 w-12 animate-pulse rounded-lg bg-surface-muted" />
+              ) : (
+                <span className="text-2xl font-semibold tracking-tight text-foreground">
+                  {card.value}
+                </span>
+              )}
               <span className="text-xs text-muted">{card.hint}</span>
             </Link>
           ))}
@@ -240,33 +254,37 @@ function DashboardContent() {
             </dl>
           </div>
 
-          <div className="lk-card flex flex-col justify-between gap-4 p-6">
+          <Card className="flex flex-col justify-between gap-4 p-6">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                Session Security
-              </h2>
-              <div className="mt-4 flex items-center gap-2 text-sm text-foreground">
-                <span
-                  className="inline-block h-2 w-2 rounded-full bg-emerald-500"
-                  aria-hidden="true"
-                />
-                <span className="font-medium">Authenticated</span>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Session Security
+                </h2>
+                <Badge tone="success">Authenticated</Badge>
               </div>
-              <p className="mt-2 text-sm leading-6 text-muted">
+              <p className="mt-3 text-sm leading-6 text-muted">
                 Your short-lived access token is stored strictly in memory and
                 backed by an HttpOnly refresh cookie.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="lk-btn lk-btn-secondary h-9 w-fit px-4 text-xs"
-            >
-              {isRefreshing ? "Refreshing..." : "Refresh session"}
-            </button>
-          </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+              >
+                {isRefreshing ? "Refreshing..." : "Refresh session"}
+              </Button>
+              <Link
+                href="/settings"
+                className="lk-btn lk-btn-secondary h-8 px-3.5 text-xs"
+              >
+                Manage in Settings
+              </Link>
+            </div>
+          </Card>
         </section>
       </main>
     </div>

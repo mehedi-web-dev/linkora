@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { PostCard } from "@/components/PostCard";
 import { PostComposer } from "@/components/PostComposer";
 import { ProtectedRoute } from "@/components/RouteGuards";
 import { StoriesSection } from "@/components/StoriesSection";
+import { Button, Card } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, postsApi } from "@/lib/api";
 import type { Post, PostPagination } from "@/lib/auth-types";
@@ -105,14 +107,25 @@ function HomeFeedContent() {
       <Navbar />
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            News Feed
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Updates from you, your friends, and the Linkora community.
-          </p>
-        </div>
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              News Feed
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              Updates from you, your friends, and the Linkora community.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={isLoading}
+            onClick={handleRetry}
+            className="w-fit"
+          >
+            Refresh Feed
+          </Button>
+        </header>
 
         <StoriesSection />
 
@@ -124,32 +137,69 @@ function HomeFeedContent() {
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
           >
             <span>{error}</span>
-            <button
-              type="button"
-              onClick={handleRetry}
-              className="rounded-full border border-red-300 px-3 py-1 text-xs font-medium hover:bg-red-100 dark:border-red-800 dark:hover:bg-red-900/40"
-            >
+            <Button size="sm" variant="secondary" onClick={handleRetry}>
               Retry
-            </button>
+            </Button>
           </div>
         )}
 
         {isLoading ? (
-          <div className="lk-card flex items-center justify-center py-16">
-            <p className="text-sm text-muted">
-              Loading feed...
-            </p>
+          <div
+            className="flex flex-col gap-5"
+            aria-label="Loading news feed"
+            aria-busy="true"
+          >
+            {[0, 1, 2].map((idx) => (
+              <Card key={idx} className="space-y-4 p-5 sm:p-6">
+                <div className="flex items-center gap-3.5">
+                  <div className="h-12 w-12 shrink-0 animate-pulse rounded-full bg-surface-muted" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-36 animate-pulse rounded bg-surface-muted" />
+                    <div className="h-3 w-24 animate-pulse rounded bg-surface-muted" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <div className="h-3.5 w-full animate-pulse rounded bg-surface-muted" />
+                  <div className="h-3.5 w-4/5 animate-pulse rounded bg-surface-muted" />
+                </div>
+                <div className="flex gap-3 border-t border-border pt-3">
+                  <div className="h-8 w-20 animate-pulse rounded-full bg-surface-muted" />
+                  <div className="h-8 w-24 animate-pulse rounded-full bg-surface-muted" />
+                </div>
+              </Card>
+            ))}
           </div>
         ) : posts.length === 0 ? (
-          <div className="lk-card flex flex-col items-center justify-center px-6 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">
+          <Card className="flex flex-col items-center justify-center px-6 py-14 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-muted text-muted">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5"
+                />
+              </svg>
+            </div>
+            <h2 className="mt-4 text-sm font-semibold text-foreground">
               Your feed is empty
+            </h2>
+            <p className="mt-1 max-w-sm text-xs text-muted">
+              Share your first post above or connect with friends to see their updates.
             </p>
-            <p className="mt-1 text-xs text-muted">
-              Share your first post above or connect with friends to see their
-              updates.
-            </p>
-          </div>
+            <Link
+              href="/friends"
+              className="lk-btn lk-btn-secondary mt-4 h-8 px-4 text-xs"
+            >
+              Find Friends
+            </Link>
+          </Card>
         ) : (
           <div className="flex flex-col gap-5">
             {posts.map((post) => (
@@ -164,14 +214,14 @@ function HomeFeedContent() {
 
             {pagination?.hasMore && (
               <div className="flex justify-center pt-2">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="md"
                   onClick={handleLoadMore}
                   disabled={isLoadingMore}
-                  className="lk-btn lk-btn-secondary h-10 px-6 text-sm"
                 >
                   {isLoadingMore ? "Loading more..." : "Load more posts"}
-                </button>
+                </Button>
               </div>
             )}
           </div>
