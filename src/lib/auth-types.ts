@@ -412,3 +412,119 @@ export interface AdminAuditLogsResponse {
   logs: AdminAuditLogItem[];
   pagination: PostPagination;
 }
+
+export interface AdminPostItem {
+  id: string;
+  authorId: string;
+  author: User | null;
+  content: string;
+  media: PostMedia | null;
+  visibility: PostVisibility;
+  postType?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminPostsResponse {
+  posts: AdminPostItem[];
+  pagination: PostPagination;
+}
+
+export interface AdminPostDetail extends AdminPostItem {
+  reactionCount: number;
+  commentCount: number;
+}
+
+export interface AdminPostDetailResponse {
+  post: AdminPostDetail;
+}
+
+export interface AdminCommentPostContext {
+  id: string;
+  authorId: string;
+  content: string;
+  visibility: PostVisibility;
+}
+
+export interface AdminCommentItem {
+  id: string;
+  postId: string;
+  authorId: string;
+  author: User | null;
+  post: AdminCommentPostContext | null;
+  parentId: string | null;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCommentsResponse {
+  comments: AdminCommentItem[];
+  pagination: PostPagination;
+}
+
+export interface AdminGroupItem {
+  id: string;
+  name: string;
+  description: string;
+  privacy: GroupPrivacy;
+  status: string;
+  creatorId: string;
+  creator: User | null;
+  memberCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminGroupsResponse {
+  groups: AdminGroupItem[];
+  pagination: PostPagination;
+}
+
+export interface AdminGroupDetail extends AdminGroupItem {
+  avatarUrl: string;
+  coverUrl: string;
+  pendingRequestCount: number;
+}
+
+export interface AdminGroupDetailResponse {
+  group: AdminGroupDetail;
+}
+
+export type ReportTargetType = "post" | "user";
+export type ReportStatus = "pending" | "resolved" | "dismissed";
+export type ReportReason =
+  | "spam"
+  | "harassment"
+  | "hate_speech"
+  | "misinformation"
+  | "inappropriate"
+  | "other";
+
+export interface AdminReportPostTarget {
+  id: string;
+  authorId: string;
+  content: string;
+}
+
+export interface AdminReportItem {
+  id: string;
+  reporterId: string;
+  reporter: User | null;
+  targetType: ReportTargetType;
+  targetId: string;
+  target: User | AdminReportPostTarget | null;
+  reason: ReportReason | string;
+  details: string;
+  status: ReportStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  resolutionNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminReportsResponse {
+  reports: AdminReportItem[];
+  pagination: PostPagination;
+}

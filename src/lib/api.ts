@@ -1,6 +1,13 @@
 import type {
   AdminAuditLogsResponse,
+  AdminCommentsResponse,
   AdminDashboardStatsResponse,
+  AdminGroupDetailResponse,
+  AdminGroupsResponse,
+  AdminPostDetailResponse,
+  AdminPostsResponse,
+  AdminReportItem,
+  AdminReportsResponse,
   AdminUserResponse,
   AdminUsersResponse,
   AuthResponse,
@@ -784,6 +791,136 @@ export const adminApi = {
     return apiFetch<AdminAuditLogsResponse>(
       `/api/admin/audit-logs${qs ? `?${qs}` : ""}`,
       { method: "GET" }
+    );
+  },
+
+  getPosts(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    authorId?: string;
+    visibility?: string;
+    sort?: "newest" | "oldest";
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.search) sp.set("search", params.search);
+    if (params?.authorId) sp.set("authorId", params.authorId);
+    if (params?.visibility) sp.set("visibility", params.visibility);
+    if (params?.sort) sp.set("sort", params.sort);
+    const qs = sp.toString();
+    return apiFetch<AdminPostsResponse>(
+      `/api/admin/posts${qs ? `?${qs}` : ""}`,
+      { method: "GET" }
+    );
+  },
+
+  getPostById(postId: string) {
+    return apiFetch<AdminPostDetailResponse>(
+      `/api/admin/posts/${encodeURIComponent(postId)}`,
+      { method: "GET" }
+    );
+  },
+
+  deletePost(postId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/admin/posts/${encodeURIComponent(postId)}`,
+      { method: "DELETE" }
+    );
+  },
+
+  getComments(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    postId?: string;
+    authorId?: string;
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.search) sp.set("search", params.search);
+    if (params?.postId) sp.set("postId", params.postId);
+    if (params?.authorId) sp.set("authorId", params.authorId);
+    const qs = sp.toString();
+    return apiFetch<AdminCommentsResponse>(
+      `/api/admin/comments${qs ? `?${qs}` : ""}`,
+      { method: "GET" }
+    );
+  },
+
+  deleteComment(commentId: string) {
+    return apiFetch<{ message: string; deletedCount: number }>(
+      `/api/admin/comments/${encodeURIComponent(commentId)}`,
+      { method: "DELETE" }
+    );
+  },
+
+  getGroups(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    privacy?: string;
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.search) sp.set("search", params.search);
+    if (params?.privacy) sp.set("privacy", params.privacy);
+    const qs = sp.toString();
+    return apiFetch<AdminGroupsResponse>(
+      `/api/admin/groups${qs ? `?${qs}` : ""}`,
+      { method: "GET" }
+    );
+  },
+
+  getGroupById(groupId: string) {
+    return apiFetch<AdminGroupDetailResponse>(
+      `/api/admin/groups/${encodeURIComponent(groupId)}`,
+      { method: "GET" }
+    );
+  },
+
+  getReports(params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    targetType?: string;
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.status) sp.set("status", params.status);
+    if (params?.targetType) sp.set("targetType", params.targetType);
+    const qs = sp.toString();
+    return apiFetch<AdminReportsResponse>(
+      `/api/admin/reports${qs ? `?${qs}` : ""}`,
+      { method: "GET" }
+    );
+  },
+
+  resolveReport(reportId: string, resolutionNote?: string) {
+    return apiFetch<{ report: AdminReportItem }>(
+      `/api/admin/reports/${encodeURIComponent(reportId)}/resolve`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(
+          resolutionNote ? { resolutionNote } : {}
+        ),
+      }
+    );
+  },
+
+  dismissReport(reportId: string, resolutionNote?: string) {
+    return apiFetch<{ report: AdminReportItem }>(
+      `/api/admin/reports/${encodeURIComponent(reportId)}/dismiss`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(
+          resolutionNote ? { resolutionNote } : {}
+        ),
+      }
     );
   },
 };
