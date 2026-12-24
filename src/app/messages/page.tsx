@@ -8,10 +8,12 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { NewConversationModal } from "@/components/NewConversationModal";
 import { ProtectedRoute } from "@/components/RouteGuards";
 import { UserAvatar } from "@/components/UserAvatar";
+import { Badge, Button, Card, Input } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, conversationsApi, messagesApi } from "@/lib/api";
 import type {
@@ -27,19 +29,36 @@ const POLL_INTERVAL_MS = 4000;
 function formatShortTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
+  const now = new Date();
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (isSameDay) {
+    return date.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
   });
 }
 
 function getConversationDisplay(
   conv: Conversation,
   meId: string | null
-): { title: string; avatarUser: Pick<User, "name" | "email" | "avatarUrl"> } {
+): {
+  title: string;
+  otherUserId: string | null;
+  avatarUser: Pick<User, "name" | "email" | "avatarUrl">;
+} {
   if (conv.type === "group") {
     return {
       title: conv.name || "Group Chat",
+      otherUserId: null,
       avatarUser: { name: conv.name || "Group", email: "", avatarUrl: "" },
     };
   }
@@ -47,8 +66,44 @@ function getConversationDisplay(
     conv.participants.find((p) => p.id !== meId) || conv.participants[0];
   return {
     title: other?.name || other?.email || "Direct Chat",
+    otherUserId: other?.id || null,
     avatarUser: other || { name: "Direct", email: "", avatarUrl: "" },
   };
+}
+
+function ConversationListSkeleton() {
+  return (
+    <div className="space-y-1 p-3" aria-label="Loading conversations" aria-busy="true">
+      {[0, 1, 2, 3, 4].map((idx) => (
+        <div key={idx} className="flex items-center gap-3 rounded-xl p-2.5">
+          <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-surface-muted" />
+          <div className="flex-1 space-y-2">
+            <div className="flex justify-between">
+              <div className="h-3.5 w-24 animate-pulse rounded bg-surface-muted" />
+              <div className="h-3 w-10 animate-pulse rounded bg-surface-muted" />
+            </div>
+            <div className="h-3 w-40 animate-pulse rounded bg-surface-muted" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MessagesThreadSkeleton() {
+  return (
+    <div className="flex flex-1 flex-col gap-3 p-4" aria-label="Loading messages" aria-busy="true">
+      <div className="flex justify-start">
+        <div className="h-12 w-52 animate-pulse rounded-2xl bg-surface-muted" />
+      </div>
+      <div className="flex justify-end">
+        <div className="h-14 w-60 animate-pulse rounded-2xl bg-surface-muted" />
+      </div>
+      <div className="flex justify-start">
+        <div className="h-10 w-44 animate-pulse rounded-2xl bg-surface-muted" />
+      </div>
+    </div>
+  );
 }
 
 function MessagesContent() {
@@ -169,7 +224,6 @@ function MessagesContent() {
     async function pollUpdates() {
       if (cancelled || document.visibilityState === "hidden") return;
 
-      // 1. Refresh conversations list & unread counts
       if (!isPollingConvsRef.current) {
         isPollingConvsRef.current = true;
         try {
@@ -184,7 +238,6 @@ function MessagesContent() {
         }
       }
 
-      // 2. Refresh active conversation's latest messages
       const activeConvId = selectedIdRef.current;
       if (activeConvId && !isPollingMessagesRef.current) {
         isPollingMessagesRef.current = true;
@@ -207,7 +260,6 @@ function MessagesContent() {
             );
             const existingIds = new Set(prev.map((m) => m.id));
 
-            // Update existing messages in place (status, edits, replies)
             const updatedExisting = prev.map((m) => latestById.get(m.id) || m);
             const brandNew = latestChronological.filter(
               (m) => !existingIds.has(m.id)
@@ -224,7 +276,6 @@ function MessagesContent() {
             setTimeout(scrollToBottom, 50);
           }
 
-          // Automatically mark incoming unread messages as read while open
           const hasUnreadIncoming = latestChronological.some(
             (m) =>
               m.senderId !== meId &&
@@ -282,7 +333,6 @@ function MessagesContent() {
           MESSAGES_LIMIT,
           "newest"
         );
-        // API returns newest first; reverse for chronological chat display
         setMessages([...res.messages].reverse());
         setMsgPagination(res.pagination);
 
@@ -344,7 +394,9 @@ function MessagesContent() {
         trimmed,
         replyingTo?.id || null
       );
-      setMessages((prev) => [...prev, message]);
+      setMessages((prev) =>
+        prev.some((m) => m.id === message.id) ? prev : [...prev, message]
+      );
       setDraft("");
       setReplyingTo(null);
       await loadConversations();
@@ -412,6 +464,11 @@ function MessagesContent() {
     await openConversation(conv.id);
   }
 
+  const totalUnread = useMemo(
+    () => conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+    [conversations]
+  );
+
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return conversations;
@@ -437,90 +494,163 @@ function MessagesContent() {
     : null;
 
   return (
-    <div className="flex h-screen flex-col bg-zinc-50 font-sans dark:bg-black">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background font-sans">
       <Navbar />
 
-      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 gap-4 p-4 sm:p-6">
-        {/* Conversation Sidebar */}
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 gap-4 p-3 sm:p-6">
+        {/* Conversation List Panel */}
         <aside
+          aria-label="Conversations"
           className={`${
             selectedId ? "hidden md:flex" : "flex"
-          } w-full flex-col overflow-hidden rounded-2xl border border-black/[.08] bg-white shadow-sm md:w-80 md:shrink-0 dark:border-white/[.145] dark:bg-zinc-950`}
+          } min-w-0 w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm md:w-80 md:shrink-0 lg:w-96`}
         >
-          <div className="flex items-center justify-between border-b border-black/[.06] px-4 py-3.5 dark:border-white/[.08]">
-            <h1 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-              Messages
-            </h1>
-            <button
-              type="button"
+          <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-semibold tracking-tight text-foreground">
+                Messages
+              </h1>
+              {totalUnread > 0 && (
+                <Badge tone="success">{totalUnread} unread</Badge>
+              )}
+            </div>
+            <Button
+              size="sm"
+              variant="primary"
               onClick={() => setIsNewModalOpen(true)}
-              className="flex h-8 items-center justify-center rounded-full bg-foreground px-3.5 text-xs font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
             >
               + New
-            </button>
+            </Button>
           </div>
 
-          <div className="border-b border-black/[.06] p-3 dark:border-white/[.08]">
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search conversations..."
-              className="h-9 w-full rounded-full border border-black/[.12] bg-zinc-50 px-3.5 text-xs text-zinc-950 outline-none focus:border-zinc-950 focus:bg-white dark:border-white/[.16] dark:bg-zinc-900 dark:text-zinc-50 dark:focus:border-zinc-300"
-            />
+          <div className="border-b border-border p-3">
+            <div className="relative flex items-center gap-2">
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search conversations..."
+                aria-label="Search conversations"
+                className="h-9 text-xs"
+              />
+              {searchQuery && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear conversation search"
+                  className="shrink-0"
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto">
             {isLoadingConvs ? (
-              <p className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                Loading conversations...
-              </p>
+              <ConversationListSkeleton />
             ) : filteredConversations.length === 0 ? (
-              <div className="px-4 py-10 text-center">
-                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  No conversations yet
+              <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-muted text-muted">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z"
+                    />
+                  </svg>
+                </div>
+                <p className="mt-3 text-xs font-semibold text-foreground">
+                  {searchQuery.trim()
+                    ? "No matching conversations"
+                    : "No conversations yet"}
                 </p>
-                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Start a new direct or group chat.
+                <p className="mt-1 text-[11px] text-muted">
+                  {searchQuery.trim()
+                    ? "Try a different name or keyword."
+                    : "Start a new direct or group chat."}
                 </p>
+                {!searchQuery.trim() && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setIsNewModalOpen(true)}
+                    className="mt-3"
+                  >
+                    Start Chat
+                  </Button>
+                )}
               </div>
             ) : (
-              <ul className="divide-y divide-black/[.05] dark:divide-white/[.06]">
+              <ul className="divide-y divide-border p-1.5">
                 {filteredConversations.map((conv) => {
                   const { title, avatarUser } = getConversationDisplay(
                     conv,
                     meId
                   );
                   const isActive = conv.id === selectedId;
+                  const hasUnread = conv.unreadCount > 0;
+
                   return (
                     <li key={conv.id}>
                       <button
                         type="button"
                         onClick={() => openConversation(conv.id)}
-                        className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] ${
+                        aria-current={isActive ? "true" : undefined}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
                           isActive
-                            ? "bg-zinc-100 dark:bg-zinc-900"
-                            : ""
+                            ? "bg-surface-muted text-foreground"
+                            : "hover:bg-surface-muted/60"
                         }`}
                       >
-                        <UserAvatar user={avatarUser} size="sm" />
+                        <div className="relative shrink-0">
+                          <UserAvatar user={avatarUser} size="sm" />
+                          {hasUnread && (
+                            <span
+                              className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-emerald-500"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-xs font-semibold text-zinc-950 dark:text-zinc-50">
+                            <p
+                              className={`truncate text-xs ${
+                                hasUnread
+                                  ? "font-bold text-foreground"
+                                  : "font-semibold text-foreground"
+                              }`}
+                            >
                               {title}
                             </p>
                             {conv.lastMessage && (
-                              <span className="shrink-0 text-[10px] text-zinc-500 dark:text-zinc-400">
+                              <span className="shrink-0 text-[10px] text-muted">
                                 {formatShortTime(conv.lastMessage.createdAt)}
                               </span>
                             )}
                           </div>
+
                           <div className="mt-0.5 flex items-center justify-between gap-2">
-                            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <p
+                              className={`truncate text-[11px] ${
+                                hasUnread
+                                  ? "font-medium text-foreground"
+                                  : "text-muted"
+                              }`}
+                            >
                               {conv.lastMessage?.content || "No messages yet"}
                             </p>
-                            {conv.unreadCount > 0 && (
-                              <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-semibold text-white">
+                            {hasUnread && (
+                              <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-semibold text-white">
                                 {conv.unreadCount}
                               </span>
                             )}
@@ -535,247 +665,309 @@ function MessagesContent() {
           </div>
         </aside>
 
-        {/* Chat Window */}
-        <section
+        {/* Active Chat Panel */}
+        <Card
           className={`${
             selectedId ? "flex" : "hidden md:flex"
-          } min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-black/[.08] bg-white shadow-sm dark:border-white/[.145] dark:bg-zinc-950`}
+          } min-w-0 flex-1 flex-col overflow-hidden`}
         >
           {!activeConversation || !activeDisplay ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface-muted text-muted">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  className="h-6 w-6"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"
+                  />
+                </svg>
+              </div>
+              <h2 className="mt-4 text-sm font-semibold text-foreground">
                 Select a conversation
+              </h2>
+              <p className="mt-1 max-w-xs text-xs text-muted">
+                Choose an existing chat on the left or start a new conversation.
               </p>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Choose an existing chat on the left or start a new one.
-              </p>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => setIsNewModalOpen(true)}
+                className="mt-4"
+              >
+                + New Conversation
+              </Button>
             </div>
           ) : (
             <>
               {/* Chat Header */}
-              <div className="flex items-center justify-between gap-3 border-b border-black/[.06] px-4 py-3 dark:border-white/[.08]">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="secondary"
                     onClick={() => setSelectedId(null)}
-                    className="rounded-full border border-black/[.08] px-2.5 py-1 text-xs font-medium text-zinc-700 md:hidden dark:border-white/[.145] dark:text-zinc-300"
+                    aria-label="Back to conversation list"
+                    className="md:hidden"
                   >
                     ← Back
-                  </button>
+                  </Button>
                   <UserAvatar user={activeDisplay.avatarUser} size="sm" />
                   <div className="min-w-0">
-                    <h2 className="truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                      {activeDisplay.title}
-                    </h2>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {activeDisplay.otherUserId ? (
+                      <Link
+                        href={`/profile/${activeDisplay.otherUserId}`}
+                        className="block truncate text-sm font-semibold text-foreground underline-offset-4 hover:underline"
+                      >
+                        {activeDisplay.title}
+                      </Link>
+                    ) : (
+                      <h2 className="truncate text-sm font-semibold text-foreground">
+                        {activeDisplay.title}
+                      </h2>
+                    )}
+                    <p className="text-[11px] text-muted">
                       {activeConversation.type === "group"
                         ? `${activeConversation.participants.length} participants`
                         : "Direct message"}
                     </p>
                   </div>
                 </div>
+
+                {activeDisplay.otherUserId && (
+                  <Link
+                    href={`/profile/${activeDisplay.otherUserId}`}
+                    className="lk-btn lk-btn-secondary hidden h-8 px-3 text-xs sm:inline-flex"
+                  >
+                    View Profile
+                  </Link>
+                )}
               </div>
 
               {error && (
                 <div
                   role="alert"
-                  className="border-b border-black/[.06] bg-red-50 px-4 py-2 text-xs text-red-700 dark:border-white/[.08] dark:bg-red-950/40 dark:text-red-300"
+                  className="flex items-center justify-between gap-2 border-b border-border bg-red-50 px-4 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300"
                 >
-                  {error}
+                  <span>{error}</span>
+                  <button
+                    type="button"
+                    onClick={() => setError(null)}
+                    className="font-medium underline-offset-2 hover:underline"
+                  >
+                    Dismiss
+                  </button>
                 </div>
               )}
 
-              {/* Messages List */}
-              <div
-                ref={messagesContainerRef}
-                className="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
-              >
-                {msgPagination?.hasMore && (
-                  <div className="flex justify-center pb-2">
-                    <button
-                      type="button"
-                      disabled={isLoadingOlder}
-                      onClick={handleLoadOlder}
-                      className="rounded-full border border-black/[.08] px-4 py-1 text-xs font-medium text-zinc-700 hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.145] dark:text-zinc-300 dark:hover:bg-white/[.08]"
-                    >
-                      {isLoadingOlder
-                        ? "Loading older..."
-                        : "Load older messages"}
-                    </button>
-                  </div>
-                )}
-
-                {isLoadingMessages ? (
-                  <p className="py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                    Loading messages...
-                  </p>
-                ) : messages.length === 0 ? (
-                  <p className="py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                    No messages yet. Say hello!
-                  </p>
-                ) : (
-                  messages.map((msg) => {
-                    const isMine = Boolean(meId && msg.senderId === meId);
-                    const senderName =
-                      msg.sender?.name ||
-                      msg.sender?.email?.split("@")[0] ||
-                      "User";
-                    const isEditing = editingMsgId === msg.id;
-
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${
-                          isMine ? "items-end" : "items-start"
-                        }`}
+              {/* Messages Thread */}
+              {isLoadingMessages ? (
+                <MessagesThreadSkeleton />
+              ) : (
+                <div
+                  ref={messagesContainerRef}
+                  className="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
+                >
+                  {msgPagination?.hasMore && (
+                    <div className="flex justify-center pb-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={isLoadingOlder}
+                        onClick={handleLoadOlder}
                       >
+                        {isLoadingOlder
+                          ? "Loading older..."
+                          : "Load older messages"}
+                      </Button>
+                    </div>
+                  )}
+
+                  {messages.length === 0 ? (
+                    <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+                      <p className="text-sm font-medium text-foreground">
+                        No messages yet
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        Send the first message to start the conversation.
+                      </p>
+                    </div>
+                  ) : (
+                    messages.map((msg) => {
+                      const isMine = Boolean(meId && msg.senderId === meId);
+                      const senderName =
+                        msg.sender?.name ||
+                        msg.sender?.email?.split("@")[0] ||
+                        "User";
+                      const isEditing = editingMsgId === msg.id;
+
+                      return (
                         <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm sm:max-w-[70%] ${
-                            isMine
-                              ? "bg-foreground text-background"
-                              : "border border-black/[.06] bg-zinc-100 text-zinc-900 dark:border-white/[.08] dark:bg-zinc-900 dark:text-zinc-100"
+                          key={msg.id}
+                          className={`flex flex-col ${
+                            isMine ? "items-end" : "items-start"
                           }`}
                         >
-                          {!isMine && activeConversation.type === "group" && (
-                            <p className="mb-1 text-[11px] font-semibold opacity-75">
-                              {senderName}
-                            </p>
-                          )}
-
-                          {msg.replyTo && (
-                            <div
-                              className={`mb-2 rounded-lg border-l-2 px-2.5 py-1 text-[11px] ${
-                                isMine
-                                  ? "border-background/50 bg-background/10"
-                                  : "border-zinc-400 bg-black/[.04] dark:border-zinc-600 dark:bg-white/[.06]"
-                              }`}
-                            >
-                              <p className="line-clamp-2 opacity-85">
-                                {msg.replyTo.content}
-                              </p>
-                            </div>
-                          )}
-
-                          {isEditing ? (
-                            <div className="flex flex-col gap-2">
-                              <input
-                                type="text"
-                                value={editText}
-                                onChange={(e) => setEditText(e.target.value)}
-                                disabled={isSavingEdit}
-                                className="rounded-lg border border-black/20 bg-white px-2.5 py-1 text-xs text-zinc-950 outline-none dark:bg-zinc-950 dark:text-zinc-50"
-                              />
-                              <div className="flex gap-2 text-[11px]">
-                                <button
-                                  type="button"
-                                  disabled={isSavingEdit}
-                                  onClick={() => handleSaveEdit(msg.id)}
-                                  className="underline"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingMsgId(null)}
-                                  className="opacity-75"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="whitespace-pre-wrap break-words text-xs leading-5 sm:text-sm">
-                              {msg.content}
-                            </p>
-                          )}
-
                           <div
-                            className={`mt-1 flex items-center gap-2 text-[10px] ${
+                            className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm shadow-sm sm:max-w-[70%] ${
                               isMine
-                                ? "opacity-75"
-                                : "text-zinc-500 dark:text-zinc-400"
+                                ? "rounded-br-sm bg-accent text-accent-foreground"
+                                : "rounded-bl-sm border border-border bg-surface-muted text-foreground"
                             }`}
                           >
-                            <span>{formatShortTime(msg.createdAt)}</span>
-                            {msg.isEdited && <span>· Edited</span>}
-                            {isMine && (
-                              <span className="capitalize">· {msg.status}</span>
+                            {!isMine && activeConversation.type === "group" && (
+                              <p className="mb-1 text-[11px] font-semibold opacity-75">
+                                {senderName}
+                              </p>
                             )}
-                          </div>
-                        </div>
 
-                        {!isEditing && (
-                          <div className="mt-1 flex items-center gap-2.5 px-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                            <button
-                              type="button"
-                              onClick={() => setReplyingTo(msg)}
-                              className="hover:text-zinc-900 dark:hover:text-zinc-200"
-                            >
-                              Reply
-                            </button>
-                            {isMine && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingMsgId(msg.id);
-                                    setEditText(msg.content);
-                                    setConfirmDeleteId(null);
-                                  }}
-                                  className="hover:text-zinc-900 dark:hover:text-zinc-200"
-                                >
-                                  Edit
-                                </button>
-                                {confirmDeleteId === msg.id ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      disabled={deletingId === msg.id}
-                                      onClick={() =>
-                                        handleDeleteMessage(msg.id)
-                                      }
-                                      className="text-red-600 hover:underline dark:text-red-400"
-                                    >
-                                      Confirm
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteId(null)}
-                                    >
-                                      Cancel
-                                    </button>
-                                  </>
-                                ) : (
+                            {msg.replyTo && (
+                              <div
+                                className={`mb-2 rounded-lg border-l-2 px-2.5 py-1 text-[11px] ${
+                                  isMine
+                                    ? "border-accent-foreground/50 bg-accent-foreground/10"
+                                    : "border-border-strong bg-surface/70"
+                                }`}
+                              >
+                                <p className="line-clamp-2 opacity-85">
+                                  {msg.replyTo.content}
+                                </p>
+                              </div>
+                            )}
+
+                            {isEditing ? (
+                              <div className="flex flex-col gap-2">
+                                <input
+                                  type="text"
+                                  value={editText}
+                                  onChange={(e) => setEditText(e.target.value)}
+                                  disabled={isSavingEdit}
+                                  aria-label="Edit message"
+                                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-foreground outline-none"
+                                />
+                                <div className="flex gap-2 text-[11px]">
                                   <button
                                     type="button"
-                                    onClick={() => setConfirmDeleteId(msg.id)}
-                                    className="text-red-600 hover:underline dark:text-red-400"
+                                    disabled={isSavingEdit}
+                                    onClick={() => handleSaveEdit(msg.id)}
+                                    className="font-medium underline"
                                   >
-                                    Delete
+                                    Save
                                   </button>
-                                )}
-                              </>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingMsgId(null)}
+                                    className="opacity-75"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="whitespace-pre-wrap break-words text-xs leading-5 sm:text-sm">
+                                {msg.content}
+                              </p>
                             )}
+
+                            <div
+                              className={`mt-1 flex items-center gap-1.5 text-[10px] ${
+                                isMine ? "opacity-75" : "text-muted"
+                              }`}
+                            >
+                              <span>{formatShortTime(msg.createdAt)}</span>
+                              {msg.isEdited && <span>· Edited</span>}
+                              {isMine && (
+                                <span className="capitalize">
+                                  · {msg.status}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-                <div ref={messagesEndRef} />
-              </div>
+
+                          {!isEditing && (
+                            <div className="mt-1 flex items-center gap-2.5 px-1 text-[11px] text-muted">
+                              <button
+                                type="button"
+                                onClick={() => setReplyingTo(msg)}
+                                className="hover:text-foreground"
+                              >
+                                Reply
+                              </button>
+                              {isMine && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingMsgId(msg.id);
+                                      setEditText(msg.content);
+                                      setConfirmDeleteId(null);
+                                    }}
+                                    className="hover:text-foreground"
+                                  >
+                                    Edit
+                                  </button>
+                                  {confirmDeleteId === msg.id ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={deletingId === msg.id}
+                                        onClick={() =>
+                                          handleDeleteMessage(msg.id)
+                                        }
+                                        className="font-medium text-danger hover:underline"
+                                      >
+                                        Confirm
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteId(null)}
+                                        className="hover:text-foreground"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(msg.id)}
+                                      className="text-danger hover:underline"
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+              )}
 
               {/* Composer */}
-              <div className="border-t border-black/[.06] p-3 dark:border-white/[.08]">
+              <div className="border-t border-border bg-surface p-3 sm:p-4">
                 {replyingTo && (
-                  <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-black/[.06] bg-zinc-50 px-3 py-1.5 text-xs dark:border-white/[.08] dark:bg-zinc-900">
-                    <p className="truncate text-zinc-600 dark:text-zinc-300">
-                      Replying to: {replyingTo.content}
+                  <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted px-3 py-1.5 text-xs">
+                    <p className="truncate text-muted">
+                      <span className="font-medium text-foreground">
+                        Replying to:
+                      </span>{" "}
+                      {replyingTo.content}
                     </p>
                     <button
                       type="button"
                       onClick={() => setReplyingTo(null)}
-                      className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                      aria-label="Cancel reply"
+                      className="text-[11px] font-medium text-muted hover:text-foreground"
                     >
                       ✕
                     </button>
@@ -792,21 +984,22 @@ function MessagesContent() {
                     placeholder="Write a message... (Enter to send, Shift+Enter for new line)"
                     disabled={isSending}
                     aria-label="Message input"
-                    className="max-h-32 min-h-10 flex-1 resize-y rounded-2xl border border-black/[.12] bg-zinc-50 px-4 py-2.5 text-sm text-zinc-950 outline-none focus:border-zinc-950 focus:bg-white disabled:opacity-60 dark:border-white/[.16] dark:bg-zinc-900 dark:text-zinc-50 dark:focus:border-zinc-300"
+                    className="lk-textarea max-h-32 min-h-10 flex-1 resize-y rounded-2xl bg-surface-muted/70 py-2.5 focus:bg-surface"
                   />
-                  <button
-                    type="button"
+                  <Button
+                    size="md"
+                    variant="primary"
                     onClick={handleSend}
                     disabled={isSending || !draft.trim()}
-                    className="flex h-10 shrink-0 items-center justify-center rounded-full bg-foreground px-5 text-xs font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
+                    className="shrink-0"
                   >
                     {isSending ? "Sending..." : "Send"}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </>
           )}
-        </section>
+        </Card>
       </div>
 
       {isNewModalOpen && (
