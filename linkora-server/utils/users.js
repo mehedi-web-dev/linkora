@@ -220,6 +220,11 @@ async function getReportsCollection() {
   return reports;
 }
 
+function getPlatformSettingsCollection() {
+  const db = getDb();
+  return db.collection('platformSettings');
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -267,6 +272,7 @@ module.exports = {
   getUploadsCollection,
   getAdminAuditLogsCollection,
   getReportsCollection,
+  getPlatformSettingsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,

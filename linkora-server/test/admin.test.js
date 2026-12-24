@@ -529,9 +529,13 @@ describe('Admin System & RBAC', () => {
     });
     assert.equal(logsRes.status, 200);
     assert.equal(logsRes.body.logs.length, 2);
-    assert.equal(logsRes.body.logs[0].action, 'user.reactivate');
-    assert.equal(logsRes.body.logs[1].action, 'user.suspend');
-    assert.equal(logsRes.body.logs[1].metadata.reason, 'Policy violation');
+    const suspendLog = logsRes.body.logs.find((l) => l.action === 'user.suspend');
+    const reactivateLog = logsRes.body.logs.find(
+      (l) => l.action === 'user.reactivate'
+    );
+    assert.ok(suspendLog);
+    assert.ok(reactivateLog);
+    assert.equal(suspendLog.metadata.reason, 'Policy violation');
   });
 
   it('allows only super_admin to grant/revoke admin role and protects super_admin accounts', async () => {

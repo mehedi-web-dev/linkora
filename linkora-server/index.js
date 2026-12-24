@@ -7,6 +7,7 @@ const {
   closeDatabaseConnection,
 } = require('./db/mongo');
 const { corsMiddleware } = require('./middleware/cors');
+const { maintenanceMiddleware } = require('./middleware/maintenance');
 const authRoutes = require('./routes/auth');
 const profileRoutes = require('./routes/profile');
 const friendsRoutes = require('./routes/friends');
@@ -33,6 +34,7 @@ const PORT = process.env.PORT || 4000;
 
 app.use(corsMiddleware);
 app.use(express.json());
+app.use(maintenanceMiddleware);
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/friends', friendsRoutes);

@@ -13,6 +13,7 @@ const {
 } = require('../utils/users');
 const { getEngagementMap, emptyEngagement } = require('../utils/engagement');
 const { cleanupMediaAsset } = require('../utils/mediaLifecycle');
+const { getPlatformSettings } = require('../utils/platformSettings');
 
 const router = express.Router();
 
@@ -110,7 +111,14 @@ function extractMediaInput(body) {
   return { media: undefined };
 }
 
-function validatePostInput(body, { isUpdate = false } = {}) {
+function validatePostInput(
+  body,
+  {
+    isUpdate = false,
+    defaultVisibility = 'public',
+    maxContentLength = MAX_CONTENT_LENGTH,
+  } = {}
+) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { error: 'Request body must be a JSON object' };
   }
@@ -122,8 +130,8 @@ function validatePostInput(body, { isUpdate = false } = {}) {
       return { error: 'content must be a string' };
     }
     const trimmed = body.content.trim();
-    if (trimmed.length > MAX_CONTENT_LENGTH) {
-      return { error: `content must be at most ${MAX_CONTENT_LENGTH} characters` };
+    if (trimmed.length > maxContentLength) {
+      return { error: `content must be at most ${maxContentLength} characters` };
     }
     parsed.content = trimmed;
   } else if (!isUpdate) {
@@ -136,7 +144,7 @@ function validatePostInput(body, { isUpdate = false } = {}) {
     }
     parsed.visibility = body.visibility;
   } else if (!isUpdate) {
-    parsed.visibility = 'public';
+    parsed.visibility = defaultVisibility;
   }
 
   const mediaResult = extractMediaInput(body);
@@ -223,7 +231,11 @@ router.use(authenticate);
 router.post('/', async (req, res) => {
   try {
     const meId = String(req.user.id);
-    const { parsed, error } = validatePostInput(req.body);
+    const settings = await getPlatformSettings();
+    const { parsed, error } = validatePostInput(req.body, {
+      defaultVisibility: settings.defaultPostVisibility,
+      maxContentLength: settings.limits.maxPostLength,
+    });
     if (error) {
       return res.status(400).json({ error });
     }

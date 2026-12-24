@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { authenticate } = require('../middleware/auth');
+const { getPlatformSettings } = require('../utils/platformSettings');
 const {
   getUsersCollection,
   toUserObjectId,
@@ -31,6 +32,13 @@ function issueAuthTokens(res, user) {
 
 router.post('/register', async (req, res) => {
   try {
+    const settings = await getPlatformSettings();
+    if (!settings.registrationEnabled) {
+      return res
+        .status(403)
+        .json({ error: 'User registration is currently disabled' });
+    }
+
     const { name, email, password } = req.body || {};
 
     if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {

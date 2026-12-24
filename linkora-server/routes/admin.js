@@ -7,6 +7,11 @@ const {
   parseAnalyticsPeriod,
   computeAdminAnalytics,
 } = require('../utils/adminAnalytics');
+const {
+  SETTINGS_DOC_ID,
+  getPlatformSettings,
+  validateSettingsPatch,
+} = require('../utils/platformSettings');
 const { cleanupMediaAsset } = require('../utils/mediaLifecycle');
 const { formatReport } = require('./reports');
 const {
@@ -19,6 +24,7 @@ const {
   getMessagesCollection,
   getAdminAuditLogsCollection,
   getReportsCollection,
+  getPlatformSettingsCollection,
   toUserObjectId,
   formatUser,
   handleRouteError,
@@ -1297,6 +1303,87 @@ router.get('/analytics', async (req, res) => {
 
     const analytics = await computeAdminAnalytics(periodInfo);
     return res.json(analytics);
+  } catch (err) {
+    return handleRouteError(res, err);
+  }
+});
+
+// ============================================================================
+// Platform Settings & Configuration
+// ============================================================================
+
+router.get('/settings', async (req, res) => {
+  try {
+    const settings = await getPlatformSettings({ throwOnDbError: true });
+    return res.json({ settings });
+  } catch (err) {
+    return handleRouteError(res, err);
+  }
+});
+
+router.patch('/settings', async (req, res) => {
+  try {
+    const isSuperAdmin = req.adminUser.role === 'super_admin';
+    const validation = validateSettingsPatch(req.body, { isSuperAdmin });
+    if (validation.error) {
+      return res.status(validation.status).json({ error: validation.error });
+    }
+
+    const current = await getPlatformSettings({ throwOnDbError: true });
+    const { patch, changedFields } = validation;
+    const now = new Date();
+
+    const nextDoc = {
+      platformName:
+        patch.platformName !== undefined
+          ? patch.platformName
+          : current.platformName,
+      brandingTagline:
+        patch.brandingTagline !== undefined
+          ? patch.brandingTagline
+          : current.brandingTagline,
+      registrationEnabled:
+        patch.registrationEnabled !== undefined
+          ? patch.registrationEnabled
+          : current.registrationEnabled,
+      maintenanceMode:
+        patch.maintenanceMode !== undefined
+          ? patch.maintenanceMode
+          : current.maintenanceMode,
+      announcement: {
+        ...current.announcement,
+        ...(patch.announcement || {}),
+      },
+      defaultPostVisibility:
+        patch.defaultPostVisibility !== undefined
+          ? patch.defaultPostVisibility
+          : current.defaultPostVisibility,
+      limits: {
+        ...current.limits,
+        ...(patch.limits || {}),
+      },
+      updatedAt: now,
+      updatedBy: toUserObjectId(req.adminUser.id),
+    };
+
+    const col = getPlatformSettingsCollection();
+    await col.updateOne(
+      { _id: SETTINGS_DOC_ID },
+      { $set: nextDoc },
+      { upsert: true }
+    );
+
+    await recordAdminAuditLog({
+      adminId: req.adminUser.id,
+      action: 'settings.update',
+      targetId: null,
+      metadata: {
+        changedFields,
+      },
+    });
+
+    const settings = await getPlatformSettings();
+    return res.json({ settings });
   } catch (err) {
     return handleRouteError(res, err);
   }

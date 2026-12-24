@@ -21,6 +21,7 @@ const {
   findOrphanedUploads,
   retryFailedCleanups,
 } = require('../utils/mediaLifecycle');
+const { getPlatformSettings } = require('../utils/platformSettings');
 
 const router = express.Router();
 
@@ -82,6 +83,20 @@ router.post('/signature', async (req, res) => {
       }
     }
 
+    const settings = await getPlatformSettings();
+    const maxUploadSizeBytes = settings.limits.maxUploadSizeMb * 1024 * 1024;
+    if (body.fileSizeBytes !== undefined) {
+      const size = Number(body.fileSizeBytes);
+      if (!Number.isFinite(size) || size <= 0) {
+        return res.status(400).json({ error: 'fileSizeBytes must be a positive number' });
+      }
+      if (size > maxUploadSizeBytes) {
+        return res.status(400).json({
+          error: `File exceeds maximum allowed upload size of ${settings.limits.maxUploadSizeMb} MB`,
+        });
+      }
+    }
+
     const config = getCloudinaryConfig();
     if (!config) {
       return res.status(503).json({
@@ -128,6 +143,7 @@ router.post('/signature', async (req, res) => {
       resourceType,
       purpose,
       allowedFormats,
+      maxUploadSizeBytes,
       uploadUrl: `https://api.cloudinary.com/v1_1/${config.cloudName}/${resourceType}/upload`,
     });
   } catch (err) {
