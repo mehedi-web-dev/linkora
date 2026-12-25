@@ -45,7 +45,9 @@ async function isActiveAdminRequest(req) {
 }
 
 async function maintenanceMiddleware(req, res, next) {
-  const reqPath = req.path || req.url || '';
+  const rawPath = req.path || req.url || '';
+  const reqPath =
+    rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
   if (
     EXEMPT_EXACT_PATHS.has(reqPath) ||
     EXEMPT_PREFIXES.some((prefix) => reqPath.startsWith(prefix))

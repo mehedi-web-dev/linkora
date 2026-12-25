@@ -205,6 +205,12 @@ function validateSettingsPatch(body, { isSuperAdmin = false } = {}) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       return { status: 400, error: 'announcement must be an object' };
     }
+    if (Object.keys(raw).length === 0) {
+      return {
+        status: 400,
+        error: 'At least one announcement field is required',
+      };
+    }
     for (const k of Object.keys(raw)) {
       if (!ALLOWED_ANNOUNCEMENT_KEYS.has(k)) {
         return {
@@ -245,6 +251,12 @@ function validateSettingsPatch(body, { isSuperAdmin = false } = {}) {
     const raw = body.limits;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       return { status: 400, error: 'limits must be an object' };
+    }
+    if (Object.keys(raw).length === 0) {
+      return {
+        status: 400,
+        error: 'At least one limits field is required',
+      };
     }
     for (const k of Object.keys(raw)) {
       if (!ALLOWED_LIMIT_KEYS.has(k)) {

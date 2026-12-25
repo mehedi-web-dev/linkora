@@ -404,18 +404,32 @@ async function computeAdminAnalytics(periodInfo) {
   });
 
   // Most active groups by approved member count
-  const approvedMembersDocs = await groupMembersCol
-    .find({ status: 'approved' })
-    .toArray();
-  const groupMemberCounts = new Map();
-  for (const m of approvedMembersDocs) {
-    const gid = String(m.groupId);
-    groupMemberCounts.set(gid, (groupMemberCounts.get(gid) || 0) + 1);
+  let rankedGroupIds = [];
+  if (typeof groupMembersCol.aggregate === 'function') {
+    const aggRows = await groupMembersCol
+      .aggregate([
+        { $match: { status: 'approved' } },
+        { $group: { _id: '$groupId', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: TOP_ACTIVE_LIMIT * 4 },
+      ])
+      .toArray();
+    rankedGroupIds = aggRows
+      .filter((r) => r && r._id)
+      .map((r) => [String(r._id), r.count]);
+  } else {
+    const approvedMembersDocs = await groupMembersCol
+      .find({ status: 'approved' })
+      .toArray();
+    const groupMemberCounts = new Map();
+    for (const m of approvedMembersDocs) {
+      const gid = String(m.groupId);
+      groupMemberCounts.set(gid, (groupMemberCounts.get(gid) || 0) + 1);
+    }
+    rankedGroupIds = Array.from(groupMemberCounts.entries()).sort(
+      (a, b) => b[1] - a[1]
+    );
   }
-
-  const rankedGroupIds = Array.from(groupMemberCounts.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, TOP_ACTIVE_LIMIT);
 
   const topGroupDocs =
     rankedGroupIds.length > 0
@@ -442,7 +456,8 @@ async function computeAdminAnalytics(periodInfo) {
         memberCount,
       };
     })
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, TOP_ACTIVE_LIMIT);
 
   const timeSeries = dailyUsersSeries.map((uPoint) => {
     const dateKey = uPoint.date;
