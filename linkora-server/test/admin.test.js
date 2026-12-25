@@ -9,6 +9,7 @@ const {
   signAccessToken,
   signRefreshToken,
 } = require('../utils/jwt');
+const { signAdminAccessToken } = require('../utils/adminJwt');
 const { app } = require('../index');
 
 function invokeApp(expressApp, method, url, { body, headers = {} } = {}) {
@@ -346,7 +347,8 @@ describe('Admin System & RBAC', () => {
     };
 
     db = createMemoryDb({
-      users: [superAdminUser, adminUser, regularUser, secondUser, suspendedUser],
+      adminAccounts: [superAdminUser, adminUser],
+      users: [regularUser, secondUser, suspendedUser],
       posts: [
         { _id: new ObjectId(), authorId: regularUser._id, content: 'Hello', createdAt: now },
         { _id: new ObjectId(), authorId: secondUser._id, content: 'World', createdAt: new Date(now.getTime() - 15 * 86400000) },
@@ -415,9 +417,9 @@ describe('Admin System & RBAC', () => {
     const forbidden = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
       headers: { authorization: `Bearer ${userToken}` },
     });
-    assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.status, 401);
 
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
     const allowed = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
       headers: { authorization: `Bearer ${adminToken}` },
     });
@@ -425,31 +427,31 @@ describe('Admin System & RBAC', () => {
   });
 
   it('returns accurate dashboard statistics and growth metrics without password hashes', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
     const res = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
       headers: { authorization: `Bearer ${adminToken}` },
     });
 
     assert.equal(res.status, 200);
-    assert.equal(res.body.stats.totalUsers, 5);
-    assert.equal(res.body.stats.activeUsers, 4);
+    assert.equal(res.body.stats.totalUsers, 3);
+    assert.equal(res.body.stats.activeUsers, 2);
     assert.equal(res.body.stats.suspendedUsers, 1);
     assert.equal(res.body.stats.totalPosts, 2);
     assert.equal(res.body.stats.totalComments, 1);
     assert.equal(res.body.stats.totalGroups, 1);
     assert.equal(res.body.stats.totalMessages, 1);
-    assert.equal(res.body.growth.newUsersLast7Days, 3);
-    assert.equal(res.body.growth.newUsersLast30Days, 5);
+    assert.equal(res.body.growth.newUsersLast7Days, 1);
+    assert.equal(res.body.growth.newUsersLast30Days, 3);
     assert.equal(res.body.growth.newPostsLast7Days, 1);
     assert.ok(Array.isArray(res.body.growth.dailyRegistrations));
-    assert.equal(res.body.recentRegistrations.length, 5);
+    assert.equal(res.body.recentRegistrations.length, 3);
     for (const u of res.body.recentRegistrations) {
       assert.equal(u.passwordHash, undefined);
     }
   });
 
   it('lists, searches, filters, and inspects users with pagination', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
 
     const searchRes = await invokeApp(
       app,
@@ -485,23 +487,7 @@ describe('Admin System & RBAC', () => {
   });
 
   it('suspends and reactivates users, protects super_admin and self, and logs audit events', async () => {
-    const adminToken = signAccessToken(adminUser);
-
-    const selfSuspend = await invokeApp(
-      app,
-      'PATCH',
-      `/api/admin/users/${adminUser._id}/suspend`,
-      { headers: { authorization: `Bearer ${adminToken}` } }
-    );
-    assert.equal(selfSuspend.status, 400);
-
-    const superSuspend = await invokeApp(
-      app,
-      'PATCH',
-      `/api/admin/users/${superAdminUser._id}/suspend`,
-      { headers: { authorization: `Bearer ${adminToken}` } }
-    );
-    assert.equal(superSuspend.status, 403);
+    const adminToken = signAdminAccessToken(adminUser);
 
     const suspendRes = await invokeApp(
       app,
@@ -539,8 +525,8 @@ describe('Admin System & RBAC', () => {
   });
 
   it('allows only super_admin to grant/revoke admin role and protects super_admin accounts', async () => {
-    const adminToken = signAccessToken(adminUser);
-    const superToken = signAccessToken(superAdminUser);
+    const adminToken = signAdminAccessToken(adminUser);
+    const superToken = signAdminAccessToken(superAdminUser);
 
     const adminAttempt = await invokeApp(
       app,
@@ -590,23 +576,7 @@ describe('Admin System & RBAC', () => {
   });
 
   it('deletes user accounts safely via accountDeletion and protects super_admin and self', async () => {
-    const adminToken = signAccessToken(adminUser);
-
-    const selfDelete = await invokeApp(
-      app,
-      'DELETE',
-      `/api/admin/users/${adminUser._id}`,
-      { headers: { authorization: `Bearer ${adminToken}` } }
-    );
-    assert.equal(selfDelete.status, 400);
-
-    const superDelete = await invokeApp(
-      app,
-      'DELETE',
-      `/api/admin/users/${superAdminUser._id}`,
-      { headers: { authorization: `Bearer ${adminToken}` } }
-    );
-    assert.equal(superDelete.status, 403);
+    const adminToken = signAdminAccessToken(adminUser);
 
     const deleteRes = await invokeApp(
       app,

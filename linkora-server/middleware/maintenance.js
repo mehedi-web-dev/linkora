@@ -1,6 +1,6 @@
-const { verifyAccessToken } = require('../utils/jwt');
+const { verifyAdminAccessToken } = require('../utils/adminJwt');
 const { getPlatformSettings } = require('../utils/platformSettings');
-const { getUsersCollection, toUserObjectId } = require('../utils/users');
+const { getAdminAccountsCollection, toUserObjectId } = require('../utils/users');
 
 const EXEMPT_EXACT_PATHS = new Set([
   '/',
@@ -24,7 +24,7 @@ async function isActiveAdminRequest(req) {
 
   let payload;
   try {
-    payload = verifyAccessToken(token);
+    payload = verifyAdminAccessToken(token);
   } catch {
     return false;
   }
@@ -32,13 +32,13 @@ async function isActiveAdminRequest(req) {
   if (!payload || !payload.sub) return false;
 
   try {
-    const users = await getUsersCollection();
-    const user = await users.findOne(
+    const adminAccounts = await getAdminAccountsCollection();
+    const adminDoc = await adminAccounts.findOne(
       { _id: toUserObjectId(payload.sub) },
       { projection: { role: 1, status: 1 } }
     );
-    if (!user || user.status === 'suspended') return false;
-    return user.role === 'admin' || user.role === 'super_admin';
+    if (!adminDoc || adminDoc.status === 'suspended') return false;
+    return adminDoc.role === 'admin' || adminDoc.role === 'super_admin';
   } catch {
     return false;
   }

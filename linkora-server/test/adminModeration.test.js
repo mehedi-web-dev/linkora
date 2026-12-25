@@ -5,6 +5,7 @@ const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcryptjs');
 const mongo = require('../db/mongo');
 const { signAccessToken } = require('../utils/jwt');
+const { signAdminAccessToken } = require('../utils/adminJwt');
 const { app } = require('../index');
 
 function invokeApp(expressApp, method, url, { body, headers = {} } = {}) {
@@ -343,7 +344,8 @@ describe('Admin Content Moderation & Reports API (Phase 8C)', () => {
     };
 
     db = createMemoryDb({
-      users: [adminUser, alice, bob],
+      adminAccounts: [adminUser],
+      users: [alice, bob],
       posts: [post1, post2],
       reactions: [
         { _id: new ObjectId(), postId: String(post1._id), userId: String(bob._id), type: 'like' },
@@ -388,12 +390,12 @@ describe('Admin Content Moderation & Reports API (Phase 8C)', () => {
       const res = await invokeApp(app, method, url, {
         headers: { authorization: `Bearer ${userToken}` },
       });
-      assert.equal(res.status, 403, `Expected 403 for ${method} ${url}`);
+      assert.equal(res.status, 401, `Expected 401 for ${method} ${url}`);
     }
   });
 
   it('lists, searches, inspects, and deletes posts with cascade cleanup and audit logging', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
 
     const listRes = await invokeApp(
       app,
@@ -439,7 +441,7 @@ describe('Admin Content Moderation & Reports API (Phase 8C)', () => {
   });
 
   it('lists comments with post/author info and cascade-deletes replies with audit logging', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
 
     const listRes = await invokeApp(
       app,
@@ -471,7 +473,7 @@ describe('Admin Content Moderation & Reports API (Phase 8C)', () => {
   });
 
   it('retrieves groups with member counts, pending request counts, and creator info', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
 
     const listRes = await invokeApp(
       app,
@@ -499,7 +501,7 @@ describe('Admin Content Moderation & Reports API (Phase 8C)', () => {
   it('handles user report submission, duplicate prevention, and admin resolve/dismiss workflows', async () => {
     const bobToken = signAccessToken(bob);
     const aliceToken = signAccessToken(alice);
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
 
     // Self-report rejected
     const selfReport = await invokeApp(app, 'POST', '/api/reports', {

@@ -1,7 +1,8 @@
 const express = require('express');
 const { ObjectId } = require('mongodb');
-const { authenticate } = require('../middleware/auth');
+const { authenticateAdmin } = require('../middleware/adminAuth');
 const { requireAdmin, requireSuperAdmin } = require('../middleware/admin');
+const adminAuthRoutes = require('./adminAuth');
 const { deleteUserAccount } = require('../utils/accountDeletion');
 const {
   parseAnalyticsPeriod,
@@ -101,7 +102,9 @@ function buildDailySeries(startDate, days, dateCountsMap) {
   return series;
 }
 
-router.use(authenticate);
+router.use('/auth', adminAuthRoutes);
+
+router.use(authenticateAdmin);
 router.use(requireAdmin);
 
 router.get('/dashboard/stats', async (req, res) => {

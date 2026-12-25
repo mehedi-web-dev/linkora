@@ -5,6 +5,7 @@ const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcryptjs');
 const mongo = require('../db/mongo');
 const { signAccessToken } = require('../utils/jwt');
+const { signAdminAccessToken } = require('../utils/adminJwt');
 const { app } = require('../index');
 
 function invokeApp(expressApp, method, url, { body, headers = {} } = {}) {
@@ -242,7 +243,8 @@ describe('Admin Platform Settings & Configuration API (Phase 8G)', () => {
     };
 
     db = createMemoryDb({
-      users: [superAdminUser, adminUser, regularUser],
+      adminAccounts: [superAdminUser, adminUser],
+      users: [regularUser],
     });
 
     mock.method(MongoClient.prototype, 'connect', async function connect() {
@@ -267,9 +269,9 @@ describe('Admin Platform Settings & Configuration API (Phase 8G)', () => {
     const forbidden = await invokeApp(app, 'GET', '/api/admin/settings', {
       headers: { authorization: `Bearer ${userToken}` },
     });
-    assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.status, 401);
 
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
     const res = await invokeApp(app, 'GET', '/api/admin/settings', {
       headers: { authorization: `Bearer ${adminToken}` },
     });
@@ -287,8 +289,8 @@ describe('Admin Platform Settings & Configuration API (Phase 8G)', () => {
   });
 
   it('validates settings inputs and restricts sensitive settings to super_admin', async () => {
-    const adminToken = signAccessToken(adminUser);
-    const superToken = signAccessToken(superAdminUser);
+    const adminToken = signAdminAccessToken(adminUser);
+    const superToken = signAdminAccessToken(superAdminUser);
 
     // Unknown field rejected
     const unknownRes = await invokeApp(app, 'PATCH', '/api/admin/settings', {
@@ -342,7 +344,7 @@ describe('Admin Platform Settings & Configuration API (Phase 8G)', () => {
   });
 
   it('enforces registrationEnabled setting on POST /api/auth/register', async () => {
-    const superToken = signAccessToken(superAdminUser);
+    const superToken = signAdminAccessToken(superAdminUser);
 
     const disableRes = await invokeApp(app, 'PATCH', '/api/admin/settings', {
       headers: { authorization: `Bearer ${superToken}` },
@@ -377,8 +379,8 @@ describe('Admin Platform Settings & Configuration API (Phase 8G)', () => {
   });
 
   it('enforces maintenance mode for regular users while preserving health, cron, and admin access', async () => {
-    const superToken = signAccessToken(superAdminUser);
-    const adminToken = signAccessToken(adminUser);
+    const superToken = signAdminAccessToken(superAdminUser);
+    const adminToken = signAdminAccessToken(adminUser);
     const userToken = signAccessToken(regularUser);
 
     await invokeApp(app, 'PATCH', '/api/admin/settings', {
@@ -411,7 +413,7 @@ describe('Admin Platform Settings & Configuration API (Phase 8G)', () => {
   });
 
   it('applies configured post length, default visibility, and upload size limits', async () => {
-    const superToken = signAccessToken(superAdminUser);
+    const superToken = signAdminAccessToken(superAdminUser);
     const userToken = signAccessToken(regularUser);
 
     await invokeApp(app, 'PATCH', '/api/admin/settings', {

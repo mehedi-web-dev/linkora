@@ -5,6 +5,7 @@ const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcryptjs');
 const mongo = require('../db/mongo');
 const { signAccessToken } = require('../utils/jwt');
+const { signAdminAccessToken } = require('../utils/adminJwt');
 const { app } = require('../index');
 
 function invokeApp(expressApp, method, url, { body, headers = {} } = {}) {
@@ -236,6 +237,7 @@ describe('Admin Analytics & Platform Insights API (Phase 8E)', () => {
     const groupPrivateId = new ObjectId();
 
     db = createMemoryDb({
+      adminAccounts: [adminUser],
       users: [adminUser, regularUser, secondUser],
       posts: [
         { _id: new ObjectId(), authorId: String(regularUser._id), content: 'P1', createdAt: daysAgo(1) },
@@ -288,11 +290,11 @@ describe('Admin Analytics & Platform Insights API (Phase 8E)', () => {
     const forbidden = await invokeApp(app, 'GET', '/api/admin/analytics', {
       headers: { authorization: `Bearer ${userToken}` },
     });
-    assert.equal(forbidden.status, 403);
+    assert.equal(forbidden.status, 401);
   });
 
   it('rejects invalid periods and invalid custom date ranges', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
 
     for (const query of [
       '?period=999d',
@@ -309,7 +311,7 @@ describe('Admin Analytics & Platform Insights API (Phase 8E)', () => {
   });
 
   it('returns default 30d analytics with accurate user, content, engagement, group, and timeSeries sections without exposing private fields', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
     const res = await invokeApp(app, 'GET', '/api/admin/analytics', {
       headers: { authorization: `Bearer ${adminToken}` },
     });
@@ -347,7 +349,7 @@ describe('Admin Analytics & Platform Insights API (Phase 8E)', () => {
   });
 
   it('calculates growth percentage and custom date ranges accurately', async () => {
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
 
     // 7d period: 2 users created 2 days ago vs 1 admin created 12 days ago (in prev 7d: 8..14 days ago) => +100%
     const res7d = await invokeApp(app, 'GET', '/api/admin/analytics?period=7d', {
@@ -373,6 +375,7 @@ describe('Admin Analytics & Platform Insights API (Phase 8E)', () => {
 
   it('handles empty content/group collections gracefully', async () => {
     const emptyDb = createMemoryDb({
+      adminAccounts: [adminUser],
       users: [adminUser],
     });
     mock.restoreAll();
@@ -384,7 +387,7 @@ describe('Admin Analytics & Platform Insights API (Phase 8E)', () => {
     mock.method(MongoClient.prototype, 'close', async () => {});
     await mongo.connectToDatabase();
 
-    const adminToken = signAccessToken(adminUser);
+    const adminToken = signAdminAccessToken(adminUser);
     const res = await invokeApp(app, 'GET', '/api/admin/analytics?period=7d', {
       headers: { authorization: `Bearer ${adminToken}` },
     });

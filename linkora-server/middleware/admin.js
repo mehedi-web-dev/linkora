@@ -1,7 +1,7 @@
 const {
-  getUsersCollection,
+  getAdminAccountsCollection,
   toUserObjectId,
-  formatUser,
+  formatAdminAccount,
   handleRouteError,
 } = require('../utils/users');
 
@@ -11,40 +11,39 @@ const SUPER_ADMIN_ROLES = ['super_admin'];
 function requireRole(...allowedRoles) {
   return async function roleMiddleware(req, res, next) {
     try {
-      if (!req.user || !req.user.id) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
+      let adminUser = req.adminUser;
 
-      let liveUser = req.liveUser;
-      if (!liveUser) {
-        const users = await getUsersCollection();
-        const userId = toUserObjectId(req.user.id);
-        const user = await users.findOne(
-          { _id: userId },
+      if (!adminUser) {
+        if (!req.user || !req.user.id) {
+          return res.status(401).json({ error: 'Admin authentication required' });
+        }
+
+        const adminAccounts = await getAdminAccountsCollection();
+        const adminDoc = await adminAccounts.findOne(
+          { _id: toUserObjectId(req.user.id) },
           { projection: { passwordHash: 0 } }
         );
 
-        if (!user) {
-          return res.status(401).json({ error: 'User not found' });
+        if (!adminDoc) {
+          return res.status(401).json({ error: 'Admin account not found' });
         }
 
-        if (user.status === 'suspended') {
-          return res.status(403).json({ error: 'Account is suspended' });
+        if (adminDoc.status === 'suspended') {
+          return res.status(403).json({ error: 'Admin account is suspended' });
         }
 
-        liveUser = formatUser(user);
-      } else if (liveUser.status === 'suspended') {
-        return res.status(403).json({ error: 'Account is suspended' });
+        adminUser = formatAdminAccount(adminDoc);
+      } else if (adminUser.status === 'suspended') {
+        return res.status(403).json({ error: 'Admin account is suspended' });
       }
 
-      const userRole = liveUser.role || 'user';
-      if (!allowedRoles.includes(userRole)) {
+      if (!allowedRoles.includes(adminUser.role)) {
         return res
           .status(403)
           .json({ error: 'Forbidden: insufficient permissions' });
       }
 
-      req.adminUser = liveUser;
+      req.adminUser = adminUser;
       return next();
     } catch (err) {
       return handleRouteError(res, err);

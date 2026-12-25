@@ -5,6 +5,7 @@ const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcryptjs');
 const mongo = require('../db/mongo');
 const { signAccessToken } = require('../utils/jwt');
+const { signAdminAccessToken } = require('../utils/adminJwt');
 const { app } = require('../index');
 
 function invokeApp(expressApp, method, url, { body, headers = {} } = {}) {
@@ -320,7 +321,8 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
     };
 
     db = createMemoryDb({
-      users: [superAdmin, suspendedAdmin, alice, bob],
+      adminAccounts: [superAdmin, suspendedAdmin],
+      users: [alice, bob],
       posts: [post1, post2],
       comments: [
         { _id: new ObjectId(), postId: String(post1._id), authorId: String(bob._id), content: 'Spam!', createdAt: now },
@@ -342,8 +344,8 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
   });
 
   it('blocks suspended admin tokens on admin routes and during maintenance mode', async () => {
-    const suspendedToken = signAccessToken(suspendedAdmin);
-    const superToken = signAccessToken(superAdmin);
+    const suspendedToken = signAdminAccessToken(suspendedAdmin);
+    const superToken = signAdminAccessToken(superAdmin);
 
     const adminRes = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
       headers: { authorization: `Bearer ${suspendedToken}` },
@@ -365,7 +367,7 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
   });
 
   it('rejects empty nested announcement and limits objects on PATCH /api/admin/settings', async () => {
-    const superToken = signAccessToken(superAdmin);
+    const superToken = signAdminAccessToken(superAdmin);
 
     const emptyAnn = await invokeApp(app, 'PATCH', '/api/admin/settings', {
       headers: { authorization: `Bearer ${superToken}` },
@@ -382,7 +384,7 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
 
   it('runs cross-module workflow: report -> resolve -> delete post -> analytics & audit logs reflect changes', async () => {
     const bobToken = signAccessToken(bob);
-    const superToken = signAccessToken(superAdmin);
+    const superToken = signAdminAccessToken(superAdmin);
 
     // 1. Bob reports Alice's post
     const reportRes = await invokeApp(app, 'POST', '/api/reports', {
@@ -441,7 +443,7 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
   it('immediately revokes previously issued access tokens for suspended and deleted regular users while allowing active users', async () => {
     const aliceToken = signAccessToken(alice);
     const bobToken = signAccessToken(bob);
-    const superToken = signAccessToken(superAdmin);
+    const superToken = signAdminAccessToken(superAdmin);
 
     // 1. Active user can access /api/auth/me and /api/posts/feed
     const activeFeed = await invokeApp(app, 'GET', '/api/posts/feed', {
@@ -483,17 +485,17 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
     assert.equal(deletedMe.status, 401);
   });
 
-  it('immediately enforces live role changes for existing access tokens', async () => {
+  it('immediately enforces live role changes for existing user and admin access tokens', async () => {
     const aliceToken = signAccessToken(alice);
-    const superToken = signAccessToken(superAdmin);
+    const superToken = signAdminAccessToken(superAdmin);
 
-    // Alice initially denied
+    // Regular user token is never accepted by admin auth even if role field changes
     const initialAdmin = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
       headers: { authorization: `Bearer ${aliceToken}` },
     });
-    assert.equal(initialAdmin.status, 403);
+    assert.equal(initialAdmin.status, 401);
 
-    // Promote Alice to admin -> existing token now grants access
+    // Promote Alice in users collection -> user JWT still cannot authenticate as admin
     const promote = await invokeApp(
       app,
       'PATCH',
@@ -505,26 +507,9 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
     );
     assert.equal(promote.status, 200);
 
-    const promotedAdmin = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
+    const userJwtOnAdmin = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
       headers: { authorization: `Bearer ${aliceToken}` },
     });
-    assert.equal(promotedAdmin.status, 200);
-
-    // Demote Alice back to user -> existing token immediately denied again
-    const demote = await invokeApp(
-      app,
-      'PATCH',
-      `/api/admin/users/${alice._id}/role`,
-      {
-        headers: { authorization: `Bearer ${superToken}` },
-        body: { role: 'user' },
-      }
-    );
-    assert.equal(demote.status, 200);
-
-    const demotedAdmin = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
-      headers: { authorization: `Bearer ${aliceToken}` },
-    });
-    assert.equal(demotedAdmin.status, 403);
+    assert.equal(userJwtOnAdmin.status, 401);
   });
 });

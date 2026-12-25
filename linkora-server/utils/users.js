@@ -15,6 +15,7 @@ const messageIndexesEnsuredDbs = new WeakSet();
 const uploadIndexesEnsuredDbs = new WeakSet();
 const adminAuditLogIndexesEnsuredDbs = new WeakSet();
 const reportIndexesEnsuredDbs = new WeakSet();
+const adminAccountIndexesEnsuredDbs = new WeakSet();
 
 async function getUsersCollection() {
   const db = getDb();
@@ -225,6 +226,31 @@ function getPlatformSettingsCollection() {
   return db.collection('platformSettings');
 }
 
+async function getAdminAccountsCollection() {
+  const db = getDb();
+  const adminAccounts = db.collection('adminAccounts');
+  if (
+    !adminAccountIndexesEnsuredDbs.has(db) &&
+    typeof adminAccounts.createIndex === 'function'
+  ) {
+    await adminAccounts.createIndex({ email: 1 }, { unique: true });
+    adminAccountIndexesEnsuredDbs.add(db);
+  }
+  return adminAccounts;
+}
+
+function formatAdminAccount(admin) {
+  return {
+    id: String(admin._id),
+    name: admin.name || '',
+    email: admin.email,
+    role: admin.role === 'super_admin' ? 'super_admin' : 'admin',
+    status: admin.status === 'suspended' ? 'suspended' : 'active',
+    createdAt: admin.createdAt,
+    updatedAt: admin.updatedAt || admin.createdAt,
+  };
+}
+
 function toUserObjectId(id) {
   return ObjectId.isValid(id) ? new ObjectId(id) : id;
 }
@@ -273,7 +299,9 @@ module.exports = {
   getAdminAuditLogsCollection,
   getReportsCollection,
   getPlatformSettingsCollection,
+  getAdminAccountsCollection,
   toUserObjectId,
   formatUser,
+  formatAdminAccount,
   handleRouteError,
 };

@@ -47,7 +47,16 @@ function signRefreshToken(user) {
  * @returns {import('jsonwebtoken').JwtPayload}
  */
 function verifyAccessToken(token) {
-  return jwt.verify(token, getRequiredEnv('JWT_ACCESS_SECRET'));
+  const payload = jwt.verify(token, getRequiredEnv('JWT_ACCESS_SECRET'));
+  if (
+    payload &&
+    (payload.aud === 'linkora-admin' ||
+      (typeof payload.tokenType === 'string' &&
+        payload.tokenType.startsWith('admin_')))
+  ) {
+    throw new Error('Invalid token scope');
+  }
+  return payload;
 }
 
 /**
@@ -56,7 +65,16 @@ function verifyAccessToken(token) {
  * @returns {import('jsonwebtoken').JwtPayload}
  */
 function verifyRefreshToken(token) {
-  return jwt.verify(token, getRequiredEnv('JWT_REFRESH_SECRET'));
+  const payload = jwt.verify(token, getRequiredEnv('JWT_REFRESH_SECRET'));
+  if (
+    payload &&
+    (payload.aud === 'linkora-admin' ||
+      (typeof payload.tokenType === 'string' &&
+        payload.tokenType.startsWith('admin_')))
+  ) {
+    throw new Error('Invalid token scope');
+  }
+  return payload;
 }
 
 /**
