@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useAdminAuth } from "@/context/AdminAuthContext";
 
 function AuthLoadingScreen({ label }: { label: string }) {
   return (
@@ -75,36 +76,56 @@ export function GuestRoute({ children }: { children: ReactNode }) {
 }
 
 /**
- * Guards admin routes (/admin, /admin/users, /admin/audit-logs).
- * Redirects unauthenticated visitors to /login and non-admin users to /dashboard.
+ * Guards admin routes (/admin, /admin/users, /admin/audit-logs, etc.).
+ * Uses the isolated AdminAuthContext and redirects unauthenticated/invalid visitors to /admin/login.
  */
 export function AdminRoute({ children }: { children: ReactNode }) {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { admin, isAuthenticated, isLoading } = useAdminAuth();
   const router = useRouter();
 
-  const isAdmin =
-    user?.role === "admin" || user?.role === "super_admin";
+  const isAuthorizedAdmin = Boolean(
+    isAuthenticated &&
+      admin &&
+      admin.status === "active" &&
+      (admin.role === "admin" || admin.role === "super_admin")
+  );
 
   useEffect(() => {
-    if (!isLoading) {
-      if (!isAuthenticated) {
-        router.replace("/login");
-      } else if (!isAdmin) {
-        router.replace("/dashboard");
-      }
+    if (!isLoading && !isAuthorizedAdmin) {
+      router.replace("/admin/login");
     }
-  }, [isLoading, isAuthenticated, isAdmin, router]);
+  }, [isLoading, isAuthorizedAdmin, router]);
 
   if (isLoading) {
-    return <AuthLoadingScreen label="Verifying admin permissions..." />;
+    return <AuthLoadingScreen label="Verifying admin session..." />;
   }
 
-  if (!isAuthenticated) {
-    return <AuthLoadingScreen label="Redirecting to sign in..." />;
+  if (!isAuthorizedAdmin) {
+    return <AuthLoadingScreen label="Redirecting to admin sign in..." />;
   }
 
-  if (!isAdmin) {
-    return <AuthLoadingScreen label="Redirecting to dashboard..." />;
+  return <>{children}</>;
+}
+
+/**
+ * Guards /admin/login so already-authenticated admins are redirected to /admin.
+ */
+export function AdminGuestRoute({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAdminAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.replace("/admin");
+    }
+  }, [isLoading, isAuthenticated, router]);
+
+  if (isLoading) {
+    return <AuthLoadingScreen label="Checking admin session..." />;
+  }
+
+  if (isAuthenticated) {
+    return <AuthLoadingScreen label="Redirecting to admin dashboard..." />;
   }
 
   return <>{children}</>;

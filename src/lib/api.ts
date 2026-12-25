@@ -1,10 +1,12 @@
 import type {
   AdminAnalyticsResponse,
   AdminAuditLogsResponse,
+  AdminAuthResponse,
   AdminCommentsResponse,
   AdminDashboardStatsResponse,
   AdminGroupDetailResponse,
   AdminGroupsResponse,
+  AdminMeResponse,
   AdminPostDetailResponse,
   AdminPostsResponse,
   AdminReportItem,
@@ -710,9 +712,142 @@ export const usersApi = {
   },
 };
 
+// ============================================================================
+// Isolated Admin Authentication & API Layer
+// ============================================================================
+
+let inMemoryAdminAccessToken: string | null = null;
+let adminRefreshPromise: Promise<string | null> | null = null;
+let onAdminUnauthorizedCallback: (() => void) | null = null;
+
+export function setAdminAccessToken(token: string | null): void {
+  inMemoryAdminAccessToken = token;
+}
+
+export function setOnAdminUnauthorized(callback: (() => void) | null): void {
+  onAdminUnauthorizedCallback = callback;
+}
+
+export async function refreshAdminAccessToken(): Promise<string | null> {
+  if (adminRefreshPromise) {
+    return adminRefreshPromise;
+  }
+
+  adminRefreshPromise = (async () => {
+    try {
+      const res = await fetch("/api/admin/auth/refresh", {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        setAdminAccessToken(null);
+        return null;
+      }
+
+      const data = (await res.json()) as RefreshResponse;
+      setAdminAccessToken(data.accessToken);
+      return data.accessToken;
+    } catch {
+      setAdminAccessToken(null);
+      return null;
+    } finally {
+      adminRefreshPromise = null;
+    }
+  })();
+
+  return adminRefreshPromise;
+}
+
+export async function adminApiFetch<T>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  const { skipAuth = false, skipRefresh = false, headers, ...rest } = options;
+
+  const buildHeaders = (token: string | null): Headers => {
+    const merged = new Headers(headers);
+    if (!merged.has("Content-Type") && rest.body !== undefined) {
+      merged.set("Content-Type", "application/json");
+    }
+    if (!skipAuth && token) {
+      merged.set("Authorization", `Bearer ${token}`);
+    }
+    return merged;
+  };
+
+  let res = await fetch(path, {
+    ...rest,
+    credentials: "include",
+    headers: buildHeaders(inMemoryAdminAccessToken),
+  });
+
+  if (res.status === 401 && !skipAuth && !skipRefresh) {
+    const nextToken = await refreshAdminAccessToken();
+    if (nextToken) {
+      res = await fetch(path, {
+        ...rest,
+        credentials: "include",
+        headers: buildHeaders(nextToken),
+      });
+    } else if (onAdminUnauthorizedCallback) {
+      onAdminUnauthorizedCallback();
+    }
+  }
+
+  const data = await parseJsonSafe(res);
+
+  if (!res.ok) {
+    if (res.status === 401 && onAdminUnauthorizedCallback) {
+      onAdminUnauthorizedCallback();
+    }
+    const message =
+      (data && typeof data.error === "string" && data.error) ||
+      `Request failed with status ${res.status}`;
+    throw new ApiError(message, res.status);
+  }
+
+  return data as T;
+}
+
+export const adminAuthApi = {
+  async login(payload: LoginPayload): Promise<AdminAuthResponse> {
+    const res = await adminApiFetch<AdminAuthResponse>("/api/admin/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      skipAuth: true,
+      skipRefresh: true,
+    });
+    setAdminAccessToken(res.accessToken);
+    return res;
+  },
+
+  refresh() {
+    return refreshAdminAccessToken();
+  },
+
+  async logout(): Promise<{ message: string }> {
+    try {
+      return await adminApiFetch<{ message: string }>("/api/admin/auth/logout", {
+        method: "POST",
+        skipAuth: true,
+        skipRefresh: true,
+      });
+    } finally {
+      setAdminAccessToken(null);
+    }
+  },
+
+  me() {
+    return adminApiFetch<AdminMeResponse>("/api/admin/auth/me", {
+      method: "GET",
+    });
+  },
+};
+
 export const adminApi = {
   getDashboardStats() {
-    return apiFetch<AdminDashboardStatsResponse>("/api/admin/dashboard/stats", {
+    return adminApiFetch<AdminDashboardStatsResponse>("/api/admin/dashboard/stats", {
       method: "GET",
     });
   },
@@ -731,20 +866,20 @@ export const adminApi = {
     if (params?.role) sp.set("role", params.role);
     if (params?.status) sp.set("status", params.status);
     const qs = sp.toString();
-    return apiFetch<AdminUsersResponse>(`/api/admin/users${qs ? `?${qs}` : ""}`, {
+    return adminApiFetch<AdminUsersResponse>(`/api/admin/users${qs ? `?${qs}` : ""}`, {
       method: "GET",
     });
   },
 
   getUserById(userId: string) {
-    return apiFetch<AdminUserResponse>(
+    return adminApiFetch<AdminUserResponse>(
       `/api/admin/users/${encodeURIComponent(userId)}`,
       { method: "GET" }
     );
   },
 
   suspendUser(userId: string, reason?: string) {
-    return apiFetch<AdminUserResponse>(
+    return adminApiFetch<AdminUserResponse>(
       `/api/admin/users/${encodeURIComponent(userId)}/suspend`,
       {
         method: "PATCH",
@@ -754,14 +889,14 @@ export const adminApi = {
   },
 
   reactivateUser(userId: string) {
-    return apiFetch<AdminUserResponse>(
+    return adminApiFetch<AdminUserResponse>(
       `/api/admin/users/${encodeURIComponent(userId)}/reactivate`,
       { method: "PATCH" }
     );
   },
 
   updateUserRole(userId: string, role: "user" | "admin") {
-    return apiFetch<AdminUserResponse>(
+    return adminApiFetch<AdminUserResponse>(
       `/api/admin/users/${encodeURIComponent(userId)}/role`,
       {
         method: "PATCH",
@@ -771,7 +906,7 @@ export const adminApi = {
   },
 
   deleteUser(userId: string) {
-    return apiFetch<{ message: string; summary?: Record<string, unknown> }>(
+    return adminApiFetch<{ message: string; summary?: Record<string, unknown> }>(
       `/api/admin/users/${encodeURIComponent(userId)}`,
       { method: "DELETE" }
     );
@@ -791,7 +926,7 @@ export const adminApi = {
     if (params?.adminId) sp.set("adminId", params.adminId);
     if (params?.targetId) sp.set("targetId", params.targetId);
     const qs = sp.toString();
-    return apiFetch<AdminAuditLogsResponse>(
+    return adminApiFetch<AdminAuditLogsResponse>(
       `/api/admin/audit-logs${qs ? `?${qs}` : ""}`,
       { method: "GET" }
     );
@@ -813,21 +948,21 @@ export const adminApi = {
     if (params?.visibility) sp.set("visibility", params.visibility);
     if (params?.sort) sp.set("sort", params.sort);
     const qs = sp.toString();
-    return apiFetch<AdminPostsResponse>(
+    return adminApiFetch<AdminPostsResponse>(
       `/api/admin/posts${qs ? `?${qs}` : ""}`,
       { method: "GET" }
     );
   },
 
   getPostById(postId: string) {
-    return apiFetch<AdminPostDetailResponse>(
+    return adminApiFetch<AdminPostDetailResponse>(
       `/api/admin/posts/${encodeURIComponent(postId)}`,
       { method: "GET" }
     );
   },
 
   deletePost(postId: string) {
-    return apiFetch<{ message: string }>(
+    return adminApiFetch<{ message: string }>(
       `/api/admin/posts/${encodeURIComponent(postId)}`,
       { method: "DELETE" }
     );
@@ -847,14 +982,14 @@ export const adminApi = {
     if (params?.postId) sp.set("postId", params.postId);
     if (params?.authorId) sp.set("authorId", params.authorId);
     const qs = sp.toString();
-    return apiFetch<AdminCommentsResponse>(
+    return adminApiFetch<AdminCommentsResponse>(
       `/api/admin/comments${qs ? `?${qs}` : ""}`,
       { method: "GET" }
     );
   },
 
   deleteComment(commentId: string) {
-    return apiFetch<{ message: string; deletedCount: number }>(
+    return adminApiFetch<{ message: string; deletedCount: number }>(
       `/api/admin/comments/${encodeURIComponent(commentId)}`,
       { method: "DELETE" }
     );
@@ -872,14 +1007,14 @@ export const adminApi = {
     if (params?.search) sp.set("search", params.search);
     if (params?.privacy) sp.set("privacy", params.privacy);
     const qs = sp.toString();
-    return apiFetch<AdminGroupsResponse>(
+    return adminApiFetch<AdminGroupsResponse>(
       `/api/admin/groups${qs ? `?${qs}` : ""}`,
       { method: "GET" }
     );
   },
 
   getGroupById(groupId: string) {
-    return apiFetch<AdminGroupDetailResponse>(
+    return adminApiFetch<AdminGroupDetailResponse>(
       `/api/admin/groups/${encodeURIComponent(groupId)}`,
       { method: "GET" }
     );
@@ -897,14 +1032,14 @@ export const adminApi = {
     if (params?.status) sp.set("status", params.status);
     if (params?.targetType) sp.set("targetType", params.targetType);
     const qs = sp.toString();
-    return apiFetch<AdminReportsResponse>(
+    return adminApiFetch<AdminReportsResponse>(
       `/api/admin/reports${qs ? `?${qs}` : ""}`,
       { method: "GET" }
     );
   },
 
   resolveReport(reportId: string, resolutionNote?: string) {
-    return apiFetch<{ report: AdminReportItem }>(
+    return adminApiFetch<{ report: AdminReportItem }>(
       `/api/admin/reports/${encodeURIComponent(reportId)}/resolve`,
       {
         method: "PATCH",
@@ -916,7 +1051,7 @@ export const adminApi = {
   },
 
   dismissReport(reportId: string, resolutionNote?: string) {
-    return apiFetch<{ report: AdminReportItem }>(
+    return adminApiFetch<{ report: AdminReportItem }>(
       `/api/admin/reports/${encodeURIComponent(reportId)}/dismiss`,
       {
         method: "PATCH",
@@ -940,20 +1075,20 @@ export const adminApi = {
       sp.set("period", params.period);
     }
     const qs = sp.toString();
-    return apiFetch<AdminAnalyticsResponse>(
+    return adminApiFetch<AdminAnalyticsResponse>(
       `/api/admin/analytics${qs ? `?${qs}` : ""}`,
       { method: "GET" }
     );
   },
 
   getSettings() {
-    return apiFetch<PlatformSettingsResponse>("/api/admin/settings", {
+    return adminApiFetch<PlatformSettingsResponse>("/api/admin/settings", {
       method: "GET",
     });
   },
 
   updateSettings(payload: PlatformSettingsPatch) {
-    return apiFetch<PlatformSettingsResponse>("/api/admin/settings", {
+    return adminApiFetch<PlatformSettingsResponse>("/api/admin/settings", {
       method: "PATCH",
       body: JSON.stringify(payload),
     });

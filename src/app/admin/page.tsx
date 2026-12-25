@@ -38,7 +38,7 @@ export default function AdminOverviewPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          router.replace("/login");
+          router.replace("/admin/login");
           return;
         }
         if (err.status === 403) {
@@ -74,7 +74,7 @@ export default function AdminOverviewPage() {
         if (!active) return;
         if (err instanceof ApiError) {
           if (err.status === 401) {
-            router.replace("/login");
+            router.replace("/admin/login");
             return;
           }
           if (err.status === 403) {

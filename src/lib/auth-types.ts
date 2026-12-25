@@ -355,6 +355,27 @@ export interface MeResponse {
   user: User;
 }
 
+export type AdminRole = "admin" | "super_admin";
+
+export interface AdminAccount {
+  id: string;
+  name: string;
+  email: string;
+  role: AdminRole;
+  status: UserStatus;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface AdminAuthResponse {
+  admin: AdminAccount;
+  accessToken: string;
+}
+
+export interface AdminMeResponse {
+  admin: AdminAccount;
+}
+
 export interface LoginPayload {
   email: string;
   password: string;

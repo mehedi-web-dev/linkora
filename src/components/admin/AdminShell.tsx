@@ -9,7 +9,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "@/context/AuthContext";
+import { useAdminAuth } from "@/context/AdminAuthContext";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Badge, Button } from "@/components/ui";
 
@@ -234,7 +234,7 @@ const ADMIN_NAV_ITEMS = [
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { admin: user, logout } = useAdminAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -269,7 +269,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     try {
       await logout();
       setMobileMenuOpen(false);
-      router.replace("/login");
+      router.replace("/admin/login");
     } finally {
       setSigningOut(false);
     }
@@ -370,7 +370,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 user={{
                   name: user?.name || "",
                   email: user?.email || "",
-                  avatarUrl: user?.avatarUrl || "",
+                  avatarUrl: "",
                 }}
                 size="sm"
               />
@@ -450,7 +450,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               user={{
                 name: user?.name || "",
                 email: user?.email || "",
-                avatarUrl: user?.avatarUrl || "",
+                avatarUrl: "",
               }}
               size="sm"
             />

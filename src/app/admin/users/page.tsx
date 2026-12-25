@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/context/AuthContext";
+import { useAdminAuth } from "@/context/AdminAuthContext";
 import { adminApi, ApiError } from "@/lib/api";
 import type { PostPagination, User } from "@/lib/auth-types";
 import { Badge, Button, Card, Input, Modal, Select } from "@/components/ui";
@@ -21,7 +21,7 @@ function formatDate(isoDate?: string): string {
 
 export default function AdminUsersPage() {
   const router = useRouter();
-  const { user: currentUser } = useAuth();
+  const { admin: currentUser } = useAdminAuth();
   const isSuperAdmin = currentUser?.role === "super_admin";
 
   const [users, setUsers] = useState<User[]>([]);
@@ -62,7 +62,7 @@ export default function AdminUsersPage() {
     (err: unknown, fallbackMessage: string) => {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          router.replace("/login");
+          router.replace("/admin/login");
           return null;
         }
         if (err.status === 403) {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/context/AuthContext";
+import { useAdminAuth } from "@/context/AdminAuthContext";
 import { useAdminUnsavedChanges } from "@/components/admin/AdminShell";
 import { adminApi, ApiError } from "@/lib/api";
 import type {
@@ -55,7 +55,7 @@ function formatDateTime(isoDate?: string | null): string {
 
 export default function AdminSettingsPage() {
   const router = useRouter();
-  const { user: currentUser } = useAuth();
+  const { admin: currentUser } = useAdminAuth();
   const { setHasUnsavedChanges } = useAdminUnsavedChanges();
   const isSuperAdmin = currentUser?.role === "super_admin";
 
@@ -73,7 +73,7 @@ export default function AdminSettingsPage() {
     (err: unknown, fallbackMessage: string) => {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          router.replace("/login");
+          router.replace("/admin/login");
           return null;
         }
         if (err.status === 403) {

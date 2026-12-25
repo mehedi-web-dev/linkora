@@ -115,7 +115,7 @@ export default function AdminAnalyticsPage() {
     (err: unknown, fallbackMessage: string) => {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          router.replace("/login");
+          router.replace("/admin/login");
           return null;
         }
         if (err.status === 403) {
