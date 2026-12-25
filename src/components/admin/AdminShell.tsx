@@ -1,11 +1,32 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Badge, Button } from "@/components/ui";
+
+interface AdminUnsavedChangesContextValue {
+  hasUnsavedChanges: boolean;
+  setHasUnsavedChanges: (dirty: boolean) => void;
+}
+
+const AdminUnsavedChangesContext =
+  createContext<AdminUnsavedChangesContextValue>({
+    hasUnsavedChanges: false,
+    setHasUnsavedChanges: () => {},
+  });
+
+export function useAdminUnsavedChanges() {
+  return useContext(AdminUnsavedChangesContext);
+}
 
 const ADMIN_NAV_ITEMS = [
   {
@@ -216,8 +237,34 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  const confirmLeaveIfDirty = () => {
+    if (!hasUnsavedChanges) return true;
+    const confirmed = window.confirm(
+      "You have unsaved changes. Are you sure you want to leave this page?"
+    );
+    if (confirmed) {
+      setHasUnsavedChanges(false);
+    }
+    return confirmed;
+  };
+
+  const handleNavClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    closeMobile = false
+  ) => {
+    if (!confirmLeaveIfDirty()) {
+      e.preventDefault();
+      return;
+    }
+    if (closeMobile) {
+      setMobileMenuOpen(false);
+    }
+  };
 
   const handleLogout = async () => {
+    if (!confirmLeaveIfDirty()) return;
     setSigningOut(true);
     try {
       await logout();
@@ -232,12 +279,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
     user?.role === "super_admin" ? "Super Admin" : "Admin";
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
+    <AdminUnsavedChangesContext.Provider
+      value={{ hasUnsavedChanges, setHasUnsavedChanges }}
+    >
+      <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
       {/* Mobile Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
         <div className="flex items-center gap-2.5">
           <Link
             href="/admin"
+            onClick={(e) => handleNavClick(e, true)}
             className="flex items-center gap-2 font-semibold tracking-tight text-foreground"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground text-background text-sm font-bold">
@@ -299,7 +350,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={(e) => handleNavClick(e, true)}
                   className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     active
                       ? "bg-foreground text-background"
@@ -338,7 +389,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="mt-3 flex items-center gap-2">
             <Link
               href="/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={(e) => handleNavClick(e, true)}
               className="lk-btn lk-btn-secondary h-9 flex-1 text-xs"
             >
               Back to App
@@ -361,6 +412,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
           <Link
             href="/admin"
+            onClick={(e) => handleNavClick(e)}
             className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground text-background text-sm font-bold">
@@ -377,6 +429,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={(e) => handleNavClick(e)}
                 aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                   active
@@ -415,6 +468,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </Badge>
             <Link
               href="/dashboard"
+              onClick={(e) => handleNavClick(e)}
               className="text-xs font-medium text-muted hover:text-foreground transition-colors"
             >
               Back to App →
@@ -440,5 +494,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
       </main>
     </div>
+    </AdminUnsavedChangesContext.Provider>
   );
 }

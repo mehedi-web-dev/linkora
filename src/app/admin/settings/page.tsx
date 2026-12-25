@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useAdminUnsavedChanges } from "@/components/admin/AdminShell";
 import { adminApi, ApiError } from "@/lib/api";
 import type {
   PlatformSettings,
@@ -55,6 +56,7 @@ function formatDateTime(isoDate?: string | null): string {
 export default function AdminSettingsPage() {
   const router = useRouter();
   const { user: currentUser } = useAuth();
+  const { setHasUnsavedChanges } = useAdminUnsavedChanges();
   const isSuperAdmin = currentUser?.role === "super_admin";
 
   const [savedSettings, setSavedSettings] = useState<PlatformSettings | null>(
@@ -141,6 +143,11 @@ export default function AdminSettingsPage() {
             form.maxUploadSizeMb !==
               String(savedSettings.limits.maxUploadSizeMb))))
   );
+
+  useEffect(() => {
+    setHasUnsavedChanges(isDirty);
+    return () => setHasUnsavedChanges(false);
+  }, [isDirty, setHasUnsavedChanges]);
 
   useEffect(() => {
     if (!isDirty) return;

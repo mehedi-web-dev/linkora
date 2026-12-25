@@ -437,4 +437,94 @@ describe('Admin Integration & Security Regression Suite (Phase 8I)', () => {
     assert.ok(actions.includes('report.resolve'));
     assert.ok(actions.includes('post.delete'));
   });
+
+  it('immediately revokes previously issued access tokens for suspended and deleted regular users while allowing active users', async () => {
+    const aliceToken = signAccessToken(alice);
+    const bobToken = signAccessToken(bob);
+    const superToken = signAccessToken(superAdmin);
+
+    // 1. Active user can access /api/auth/me and /api/posts/feed
+    const activeFeed = await invokeApp(app, 'GET', '/api/posts/feed', {
+      headers: { authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(activeFeed.status, 200);
+
+    // 2. Super admin suspends Alice -> Alice's existing accessToken is immediately rejected (403)
+    const suspendRes = await invokeApp(
+      app,
+      'PATCH',
+      `/api/admin/users/${alice._id}/suspend`,
+      { headers: { authorization: `Bearer ${superToken}` } }
+    );
+    assert.equal(suspendRes.status, 200);
+
+    const suspendedFeed = await invokeApp(app, 'GET', '/api/posts/feed', {
+      headers: { authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(suspendedFeed.status, 403);
+
+    const suspendedMe = await invokeApp(app, 'GET', '/api/auth/me', {
+      headers: { authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(suspendedMe.status, 403);
+
+    // 3. Super admin deletes Bob -> Bob's existing accessToken is immediately rejected (401)
+    const delBob = await invokeApp(
+      app,
+      'DELETE',
+      `/api/admin/users/${bob._id}`,
+      { headers: { authorization: `Bearer ${superToken}` } }
+    );
+    assert.equal(delBob.status, 200);
+
+    const deletedMe = await invokeApp(app, 'GET', '/api/auth/me', {
+      headers: { authorization: `Bearer ${bobToken}` },
+    });
+    assert.equal(deletedMe.status, 401);
+  });
+
+  it('immediately enforces live role changes for existing access tokens', async () => {
+    const aliceToken = signAccessToken(alice);
+    const superToken = signAccessToken(superAdmin);
+
+    // Alice initially denied
+    const initialAdmin = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
+      headers: { authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(initialAdmin.status, 403);
+
+    // Promote Alice to admin -> existing token now grants access
+    const promote = await invokeApp(
+      app,
+      'PATCH',
+      `/api/admin/users/${alice._id}/role`,
+      {
+        headers: { authorization: `Bearer ${superToken}` },
+        body: { role: 'admin' },
+      }
+    );
+    assert.equal(promote.status, 200);
+
+    const promotedAdmin = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
+      headers: { authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(promotedAdmin.status, 200);
+
+    // Demote Alice back to user -> existing token immediately denied again
+    const demote = await invokeApp(
+      app,
+      'PATCH',
+      `/api/admin/users/${alice._id}/role`,
+      {
+        headers: { authorization: `Bearer ${superToken}` },
+        body: { role: 'user' },
+      }
+    );
+    assert.equal(demote.status, 200);
+
+    const demotedAdmin = await invokeApp(app, 'GET', '/api/admin/dashboard/stats', {
+      headers: { authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(demotedAdmin.status, 403);
+  });
 });

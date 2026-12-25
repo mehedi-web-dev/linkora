@@ -494,12 +494,12 @@ describe('Permanent Account Deletion API (DELETE /api/users/me)', () => {
       `linkora/users/${aliceId}/post/p1`,
     ]);
 
-    // Repeated deletion returns 404; refresh returns 401
+    // Repeated deletion with old access token is revoked (401); refresh returns 401
     const repeatRes = await invokeApp(app, 'DELETE', '/api/users/me', {
       headers: { Authorization: `Bearer ${accessToken}` },
       body: { confirmation: 'DELETE', password: 'Password123!' },
     });
-    assert.equal(repeatRes.status, 404);
+    assert.equal(repeatRes.status, 401);
 
     const refreshRes = await invokeApp(app, 'POST', '/api/auth/refresh', {
       headers: { Cookie: `refreshToken=${refreshToken}` },

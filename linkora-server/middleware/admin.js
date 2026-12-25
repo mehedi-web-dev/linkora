@@ -15,29 +15,36 @@ function requireRole(...allowedRoles) {
         return res.status(401).json({ error: 'Authentication required' });
       }
 
-      const users = await getUsersCollection();
-      const userId = toUserObjectId(req.user.id);
-      const user = await users.findOne(
-        { _id: userId },
-        { projection: { passwordHash: 0 } }
-      );
+      let liveUser = req.liveUser;
+      if (!liveUser) {
+        const users = await getUsersCollection();
+        const userId = toUserObjectId(req.user.id);
+        const user = await users.findOne(
+          { _id: userId },
+          { projection: { passwordHash: 0 } }
+        );
 
-      if (!user) {
-        return res.status(401).json({ error: 'User not found' });
-      }
+        if (!user) {
+          return res.status(401).json({ error: 'User not found' });
+        }
 
-      if (user.status === 'suspended') {
+        if (user.status === 'suspended') {
+          return res.status(403).json({ error: 'Account is suspended' });
+        }
+
+        liveUser = formatUser(user);
+      } else if (liveUser.status === 'suspended') {
         return res.status(403).json({ error: 'Account is suspended' });
       }
 
-      const userRole = user.role || 'user';
+      const userRole = liveUser.role || 'user';
       if (!allowedRoles.includes(userRole)) {
         return res
           .status(403)
           .json({ error: 'Forbidden: insufficient permissions' });
       }
 
-      req.adminUser = formatUser(user);
+      req.adminUser = liveUser;
       return next();
     } catch (err) {
       return handleRouteError(res, err);
