@@ -33,6 +33,8 @@ import type {
   MessagesPageResponse,
   NotificationItem,
   NotificationsListResponse,
+  PlatformSettingsPatch,
+  PlatformSettingsResponse,
   Post,
   ProfileUpdatePayload,
   ReactionSummary,
@@ -942,5 +944,18 @@ export const adminApi = {
       `/api/admin/analytics${qs ? `?${qs}` : ""}`,
       { method: "GET" }
     );
+  },
+
+  getSettings() {
+    return apiFetch<PlatformSettingsResponse>("/api/admin/settings", {
+      method: "GET",
+    });
+  },
+
+  updateSettings(payload: PlatformSettingsPatch) {
+    return apiFetch<PlatformSettingsResponse>("/api/admin/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
   },
 };

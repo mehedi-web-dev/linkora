@@ -624,3 +624,43 @@ export interface AdminAnalyticsResponse {
   };
   timeSeries: AnalyticsTimeSeriesPoint[];
 }
+
+export interface PlatformSettings {
+  platformName: string;
+  brandingTagline: string;
+  registrationEnabled: boolean;
+  maintenanceMode: boolean;
+  announcement: {
+    enabled: boolean;
+    title: string;
+    message: string;
+  };
+  defaultPostVisibility: PostVisibility;
+  limits: {
+    maxPostLength: number;
+    maxUploadSizeMb: number;
+  };
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface PlatformSettingsResponse {
+  settings: PlatformSettings;
+}
+
+export interface PlatformSettingsPatch {
+  platformName?: string;
+  brandingTagline?: string;
+  registrationEnabled?: boolean;
+  maintenanceMode?: boolean;
+  announcement?: {
+    enabled?: boolean;
+    title?: string;
+    message?: string;
+  };
+  defaultPostVisibility?: PostVisibility;
+  limits?: {
+    maxPostLength?: number;
+    maxUploadSizeMb?: number;
+  };
+}
